@@ -6,7 +6,7 @@ const GA_MEASUREMENT_ID = "{{GA_MEASUREMENT_ID}}";
 (function () {
   if (!/^G-[A-Z0-9]+$/.test(GA_MEASUREMENT_ID)) return;
 
-  const KEY = "atlas-analytics-consent";
+  const KEY = "hunch-analytics-consent";
   window.dataLayer = window.dataLayer || [];
   function gtag() { window.dataLayer.push(arguments); }
   window.gtag = gtag;
@@ -46,7 +46,7 @@ const GA_MEASUREMENT_ID = "{{GA_MEASUREMENT_ID}}";
   bar.setAttribute("role", "dialog");
   bar.setAttribute("aria-label", "Cookie consent");
   bar.innerHTML =
-    '<p>We use Google Analytics cookies to count visits to this website. The Atlas app itself sends nothing. <a href="/privacy">Privacy</a></p>' +
+    '<p>This site uses analytics cookies to count visits. The app itself sends nothing. <a href="/privacy">Privacy</a></p>' +
     '<div><button type="button" data-choice="denied" class="btn btn-ghost">Decline</button>' +
     '<button type="button" data-choice="granted" class="btn">Accept</button></div>';
   bar.addEventListener("click", function (event) {

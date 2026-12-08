@@ -8,7 +8,7 @@
 //   GA_MEASUREMENT_ID         Google Analytics 4 ID, "G-…". Analytics is off without it.
 //   GOOGLE_SITE_VERIFICATION  Search Console HTML-tag verification code.
 //   MS_STORE_ID               Microsoft Store product ID; shows "Get it from Microsoft".
-//   ATLAS_REPO                GitHub repository of the app. Default: Ayuussshhh/Atlas_working
+//   HUNCH_REPO                GitHub repository of the app. Default: Ayuussshhh/Atlas_working
 //   GITHUB_TOKEN              Raises the GitHub API rate limit for frequent builds.
 //   CHANGELOG_FILE            Read the changelog from a local file instead (for previews).
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -16,7 +16,7 @@ import { extname, join } from "node:path";
 import { marked } from "marked";
 
 const env = process.env;
-const REPO = env.ATLAS_REPO || "Ayuussshhh/Atlas_working";
+const REPO = env.HUNCH_REPO || "Ayuussshhh/Atlas_working";
 const SITE_URL = (
   env.SITE_URL ||
   (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000")
@@ -30,7 +30,7 @@ const formatDate = (iso) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 async function fetchGitHub(url, as = "json") {
-  const headers = { "User-Agent": "atlas-website-build", Accept: "application/vnd.github+json" };
+  const headers = { "User-Agent": "hunch-website-build", Accept: "application/vnd.github+json" };
   if (env.GITHUB_TOKEN) headers.Authorization = `Bearer ${env.GITHUB_TOKEN}`;
   try {
     const response = await fetch(url, { headers });
@@ -71,7 +71,7 @@ function renderLatest() {
   const title = first.name === "Unreleased"
     ? "Coming in the next release"
     : `Version ${escape(first.name)}${first.date ? `, ${formatDate(first.date)}` : ""}`;
-  return `<h3>${title}</h3><ul>${items.join("")}</ul><p><a href="/changelog">Full changelog</a></p>`;
+  return `<div><h3>${title}</h3><ul>${items.join("")}</ul><p><a href="/changelog">Full changelog →</a></p></div>`;
 }
 
 function renderChangelog() {
@@ -91,9 +91,8 @@ function renderChangelog() {
         upcoming ? "In development, not released yet" : "",
       ].filter(Boolean).join(" · ");
       return `<section class="release" id="${id}">
-  <h2><a href="#${id}">${title}</a></h2>
-  <p class="meta">${meta}</p>
-  ${marked.parse(s.body)}
+  <header><h2><a href="#${id}">${title}</a></h2><p>${meta}</p></header>
+  <div>${marked.parse(s.body)}</div>
 </section>`;
     })
     .join("\n");
@@ -108,13 +107,13 @@ const tokens = {
     ? `<meta name="google-site-verification" content="${escape(env.GOOGLE_SITE_VERIFICATION)}">`
     : "",
   DOWNLOAD_URL: installer?.browser_download_url ?? `${GITHUB}/releases`,
-  DOWNLOAD_TEXT: installer ? "Download for Windows" : "Get Atlas on GitHub",
+  DOWNLOAD_TEXT: installer ? "Download for Windows" : "Get it on GitHub",
   VERSION_NOTE: latest
-    ? `Version ${escape(version)}, released ${formatDate(latest.published_at)}. <a href="/changelog">What's new</a>`
-    : `No installer yet. You can build it from source, or watch the repository to hear about the first release.`,
+    ? `Version ${escape(version)} · Windows 10 and 11 · Free and open source`
+    : `Windows 10 and 11 · Free and open source`,
   SOFTWARE_VERSION_LD: version ? `"softwareVersion": "${escape(version)}",` : "",
   STORE_BUTTON: env.MS_STORE_ID
-    ? `<a class="btn btn-ghost" href="https://apps.microsoft.com/detail/${encodeURIComponent(env.MS_STORE_ID)}" data-track="store_click">Get it from Microsoft</a>`
+    ? `<a class="button button-secondary" href="https://apps.microsoft.com/detail/${encodeURIComponent(env.MS_STORE_ID)}" data-track="store_click">Get it from Microsoft</a>`
     : "",
   CHANGELOG: renderChangelog(),
   LATEST_CHANGES: renderLatest(),

@@ -3,16 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Atlas: search inside the files on your Windows PC</title>
-  <meta name="description" content="Atlas is a free, open-source Windows app that searches inside your documents, PDFs, slides, photos and recordings by meaning and by exact words. It runs on your PC with Google's EmbeddingGemma.">
+  <title>Hunch: search inside your files on Windows</title>
+  <meta name="description" content="Hunch is a free, open-source Windows app that finds documents, PDFs, photos and recordings by what they mean or by the exact words in them. It runs on your PC.">
   <link rel="canonical" href="{{SITE_URL}}/">
-  <meta name="theme-color" content="#0b3530">
+  <meta name="theme-color" content="#ffffff">
   {{SITE_VERIFICATION}}
-  <link rel="icon" type="image/png" href="/assets/logo.png">
+  <link rel="icon" href="/assets/hunch.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Atlas">
-  <meta property="og:title" content="Atlas: search inside the files on your Windows PC">
-  <meta property="og:description" content="Type what you remember. Atlas finds the document, photo or recording by meaning and by exact words. Free, open source, and it runs on your PC.">
+  <meta property="og:site_name" content="Hunch">
+  <meta property="og:title" content="Hunch: find the file you half remember">
+  <meta property="og:description" content="Search inside your documents, photos and recordings by what they mean. Free, private, and made for Windows.">
   <meta property="og:url" content="{{SITE_URL}}/">
   <meta property="og:image" content="{{SITE_URL}}/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -20,7 +21,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/site.css">
   <link rel="preload" as="image" href="/assets/screens/spot-meaning.webp">
   <script src="/assets/analytics.js" defer></script>
@@ -28,7 +29,7 @@
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    "name": "Atlas",
+    "name": "Hunch",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "Windows 10, Windows 11",
     "description": "Searches inside documents, PDFs, slides, photos, audio and video on a Windows PC by meaning and by exact words, using Google's EmbeddingGemma on the device.",
@@ -43,187 +44,175 @@
   </script>
 </head>
 <body>
-  <header class="site-header">
-    <div class="wrap">
-      <a class="wordmark" href="/"><img src="/assets/logo.png" alt="" width="26" height="26">Atlas</a>
-      <nav aria-label="Main">
-        <a class="optional" href="#ranking">How it ranks</a>
-        <a class="optional" href="#install">Install</a>
+  <header class="nav">
+    <div class="container">
+      <a class="logo" href="/"><img src="/assets/hunch.svg" alt="" width="28" height="28">Hunch</a>
+      <nav class="nav-links" aria-label="Main">
+        <a class="hide-sm" href="#features">Features</a>
+        <a class="hide-sm" href="#faq">FAQ</a>
         <a href="/changelog">Changelog</a>
-        <a href="{{GITHUB}}" data-track="github_click">GitHub</a>
+        <a class="hide-sm" href="{{GITHUB}}" data-track="github_click">GitHub</a>
+        <a class="button button-primary button-small" href="{{DOWNLOAD_URL}}" data-track="download_click">Download</a>
       </nav>
     </div>
   </header>
 
   <main>
-    <div class="wrap intro">
-      <h1>Search inside the files on your Windows&nbsp;PC</h1>
-      <div>
-        <p class="lede">Type what you remember about a document, photo or recording. Atlas finds it by what it means and by the exact words in it. Everything runs on your computer.</p>
-        <div class="actions">
-          <a class="btn" href="{{DOWNLOAD_URL}}" data-track="download_click">{{DOWNLOAD_TEXT}}</a>
+    <section class="hero">
+      <div class="container">
+        <h1>Find the file you half&nbsp;remember.</h1>
+        <p class="sub">Hunch searches inside your documents, photos and recordings by what they mean. Free, private, and made for Windows.</p>
+        <div class="cta">
+          <a class="button button-primary" href="{{DOWNLOAD_URL}}" data-track="download_click">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8.5M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>
+            {{DOWNLOAD_TEXT}}
+          </a>
           {{STORE_BUTTON}}
-          <a class="btn btn-ghost" href="#install">Install guide</a>
+          <a class="button button-secondary" href="{{GITHUB}}" data-track="github_click">View on GitHub</a>
         </div>
-        <p class="note">{{VERSION_NOTE}}</p>
-      </div>
-    </div>
+        <p class="meta">{{VERSION_NOTE}}</p>
 
-    <section class="stage" aria-label="Atlas Spotlight">
-      <div class="wrap">
-        <img class="shot" src="/assets/screens/spot-meaning.webp" width="1944" height="1184"
-          alt="Atlas Spotlight searching for 'how do I fix a leaking sink'. The top result is Home repairs.docx, page 2, which says to replace the worn washer. A preview of the document is on the right.">
-        <div class="caption">
-          <p><strong>Spotlight opens over any app with <kbd>Ctrl</kbd> + <kbd>Win</kbd> + <kbd>Space</kbd>.</strong> Arrow keys move through the results and Enter opens the file. PDFs open near the page that matched.</p>
-          <p>The top result never says "leaking" or "sink". It talks about a dripping tap and a worn washer, and Atlas understood that is the same problem.</p>
+        <div class="desktop">
+          <img src="/assets/screens/spot-meaning.webp" width="1944" height="1184" fetchpriority="high"
+            alt="Hunch searching for 'how do I fix a leaking sink'. The top result is page 2 of Home repairs.docx, which says to replace the worn washer.">
         </div>
       </div>
     </section>
 
-    <section class="band">
-      <div class="wrap split">
-        <div>
-          <h2>What people search for</h2>
-          <p>Most of the time you remember a detail, not a file name. Some searches need Atlas to understand the meaning. Others need the exact characters, like an invoice number or a function name. Atlas does both in the same search box.</p>
-          <p class="note">Examples use sample files.</p>
+    <section class="section" id="features">
+      <div class="container feature">
+        <div class="copy">
+          <p class="eyebrow">Search by meaning</p>
+          <h2>Describe it. Hunch finds&nbsp;it.</h2>
+          <p class="body">Type what you remember, in your own words. Hunch reads every page, slide and paragraph, so it finds the note about a dripping tap when you search for a leaking sink.</p>
+        </div>
+        <div class="tile">
+          <img src="/assets/screens/crop-meaning.webp" width="1010" height="560" loading="lazy"
+            alt="Results for 'how do I fix a leaking sink': Home repairs.docx page 2, then a plumber's quote.">
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container feature reverse">
+        <div class="copy">
+          <p class="eyebrow">Search by keyword</p>
+          <h2>Exact when it needs to&nbsp;be.</h2>
+          <p class="body">Invoice numbers, error codes and function names are matched character for character and highlighted in the result. Part of a file name works too.</p>
+        </div>
+        <div class="tile">
+          <img src="/assets/screens/crop-keyword.webp" width="1010" height="470" loading="lazy"
+            alt="Results for INV-2291: line 41 of an invoice export with the number highlighted, and an email about the overdue invoice.">
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container feature">
+        <div class="copy">
+          <p class="eyebrow">Every kind of file</p>
+          <h2>Not just documents.</h2>
+          <p class="body">Photos, recordings and videos are found by what is in them, not only by their names. PDFs open near the page that matched.</p>
         </div>
         <div>
-          <div class="index-head" aria-hidden="true"><span>You type</span><span>Atlas finds</span><span>Matched by</span></div>
-          <ul class="index">
-            <li><span class="q">how do I fix a leaking sink</span><span class="found"><code>Home repairs.docx</code>, page 2: "replace the worn washer"</span><span class="how">meaning</span></li>
-            <li><span class="q">INV-2291</span><span class="found">line 41 of <code>Invoices 2026 export.txt</code></span><span class="how">exact words</span></li>
-            <li><span class="q">budget meeting slides</span><span class="found"><code>Q3 budget review.pptx</code>, slide 4</span><span class="how">both</span></li>
-            <li><span class="q">parse_config</span><span class="found"><code>settings.py</code>, lines 40–72</span><span class="how">exact words</span></li>
-            <li><span class="q">boiler pressure gauge</span><span class="found">a photo, <code>IMG_3120.jpg</code></span><span class="how">meaning</span></li>
-            <li><span class="q">voice note about the deposit</span><span class="found">a recording, <code>call with landlord.mp3</code></span><span class="how">meaning</span></li>
-            <li><span class="q">lecture on search ranking</span><span class="found"><code>Week 9 - Retrieval.pdf</code>, page 12</span><span class="how">both</span></li>
+          <div class="formats" aria-label="Supported formats">
+            <span>PDF</span><span>DOCX</span><span>PPTX</span><span>TXT</span><span>MD</span><span>HTML</span><span>CSV</span><span>JSON</span><span>SQL</span><span>PY</span><span>TS</span><span>RS</span><span>JPG</span><span>PNG</span><span>WEBP</span><span>MP3</span><span>WAV</span><span>FLAC</span><span>MP4</span><span>MOV</span><span>MKV</span>
+          </div>
+          <ul class="checks">
+            <li><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 11.5 3.2 3L16 7.5"/></svg><span><strong>Your usual folders</strong> are indexed: Documents, Desktop, Downloads, OneDrive, Pictures, Music and Videos.</span></li>
+            <li><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 11.5 3.2 3L16 7.5"/></svg><span><strong>Only changed files are reread</strong> after the first run.</span></li>
           </ul>
         </div>
       </div>
     </section>
 
-    <section class="band rule">
-      <div class="wrap split flip">
-        <img class="shot" src="/assets/screens/spot-keyword.webp" width="1944" height="1184" loading="lazy"
-          alt="Atlas Spotlight searching for INV-2291. Results are an invoice list where line 41 is highlighted, an email about the overdue invoice, and the invoice PDF found by its file name.">
-        <div>
-          <h2>Exact words still win when they should</h2>
-          <p>AI search is good at ideas and bad at codes. Ask it for <code>INV-2291</code> and it may hand you a different invoice that looks similar.</p>
-          <p>So Atlas also keeps a full-text index of every passage it reads. Invoice numbers, error codes, names and identifiers in your code are matched character for character and highlighted in the result.</p>
-          <p>Files whose name matches are listed too, so typing part of a file name works the way you expect.</p>
+    <section class="section">
+      <div class="container feature reverse">
+        <div class="copy">
+          <p class="eyebrow">Privacy</p>
+          <h2>Your files stay on your&nbsp;PC.</h2>
+          <p class="body">No account, no cloud, no telemetry. The AI model runs on your own computer, and the code is open for anyone to check.</p>
         </div>
+        <ul class="checks">
+          <li><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 11.5 3.2 3L16 7.5"/></svg><span><strong>Runs offline.</strong> Google's EmbeddingGemma model is downloaded once and then works without a connection.</span></li>
+          <li><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 11.5 3.2 3L16 7.5"/></svg><span><strong>One local file.</strong> The whole index is a single database in your app data folder. Delete it and everything is gone.</span></li>
+          <li><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 11.5 3.2 3L16 7.5"/></svg><span><strong>Open source.</strong> Apache 2.0 licensed, <a href="{{GITHUB}}">on GitHub</a>.</span></li>
+        </ul>
       </div>
     </section>
 
-    <section class="band rule" id="ranking">
-      <div class="wrap split">
-        <div>
-          <h2>How Atlas decides what comes first</h2>
-          <p>Every search runs twice. SQLite's full-text engine ranks passages by the words they share with your query. EmbeddingGemma, a small model from Google, ranks them by how close their meaning is.</p>
-          <p>The two lists are combined with reciprocal rank fusion. Each passage earns a score for its position in each list, and the scores are added:</p>
-          <p class="formula">score = 1 / (60 + keyword rank) + 1 / (60 + meaning rank)</p>
-          <p>A passage near the top of both lists beats one that tops only one of them. If the AI model isn't installed or is still starting, the keyword list is used on its own, so search always answers.</p>
-          <p><a href="/semantic-vs-keyword-search">More on meaning search versus keyword search</a></p>
-        </div>
-        <div>
-          <h3 style="margin-bottom:10px">Worked example: "leaking kitchen tap"</h3>
-          <div class="table-scroll">
-            <table>
-              <thead><tr><th>Passage</th><th class="num">Keyword rank</th><th class="num">Meaning rank</th><th class="num">Score</th></tr></thead>
-              <tbody>
-                <tr class="top"><td>Home repairs.docx, p. 2</td><td class="num">1</td><td class="num">1</td><td class="num">0.0328</td></tr>
-                <tr><td>plumber quote - March.pdf</td><td class="num">3</td><td class="num">2</td><td class="num">0.0320</td></tr>
-                <tr><td>Flat inventory 2025.pdf, p. 6</td><td class="num">2</td><td class="num">4</td><td class="num">0.0318</td></tr>
-                <tr><td>IMG_4471.jpg</td><td class="num">–</td><td class="num">3</td><td class="num">0.0159</td></tr>
-              </tbody>
-            </table>
+    <section class="section">
+      <div class="container">
+        <div class="band">
+          <h2>One shortcut, from any app.</h2>
+          <p>Hunch runs in the background. Press the keys, type, and hit Enter.</p>
+          <div class="keys" aria-label="Control plus Windows plus Space">
+            <kbd>Ctrl</kbd><span>+</span><kbd>Win</kbd><span>+</span><kbd>Space</kbd>
           </div>
-          <p class="note" style="margin-top:12px">The photo has no words to match, so it only scores from meaning and lands last, but it still appears.</p>
         </div>
       </div>
     </section>
 
-    <section class="band field">
-      <div class="wrap">
-        <h2>The rest of the app</h2>
-        <p class="lede">Atlas also has a dashboard, which you open from the Start menu. It runs in the background so Spotlight is always one shortcut away.</p>
-        <img class="shot" src="/assets/screens/dashboard.webp" width="2560" height="1504" loading="lazy"
-          alt="The Atlas dashboard. On the left: the active window, CPU, memory and disk meters, and an indexing progress bar at 3,904 of 5,812 files. On the right: search results.">
-        <div class="trio">
-          <div><h3>Indexing you can watch</h3><p>Atlas reads Documents, Desktop, Downloads, OneDrive, Pictures, Music and Videos. After the first run it only rereads files that changed.</p></div>
-          <div><h3>Focus history</h3><p>A short list of the apps and windows you used recently, kept on your PC, for when you can't remember what you had open.</p></div>
-          <div><h3>Machine at a glance</h3><p>Live CPU, memory and disk use, and the processes using the most CPU right now.</p></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="band">
-      <div class="wrap split even">
-        <div>
-          <h2>Where your data lives</h2>
-          <p>Atlas has no account and no cloud service. It never uploads your files, file names or searches.</p>
-          <dl class="facts">
-            <dt>Index</dt><dd>One SQLite file, <code>atlas.db</code>, in your Windows app data folder</dd>
-            <dt>AI model</dt><dd>EmbeddingGemma 2, downloaded once from Hugging Face, then run offline by a local Python process</dd>
-            <dt>Focus history</dt><dd>In the same database. Delete the file to clear everything.</dd>
-            <dt>Code</dt><dd>Apache 2.0, <a href="{{GITHUB}}">on GitHub</a>, so you can check all of this yourself</dd>
-          </dl>
-        </div>
-        <div>
-          <h2>What it doesn't do yet</h2>
-          <ul class="plain">
-            <li>It runs on Windows 10 and 11 only.</li>
-            <li>AI search needs Python 3.12 and a one-time setup. The installer on its own gives you keyword search.</li>
-            <li>Scanned PDFs that are just images of text are found by file name only. There is no OCR yet.</li>
-            <li>Files larger than 80 MB are skipped.</li>
-            <li>The first full index of a big folder takes a while on a laptop CPU. Later updates are quick.</li>
-          </ul>
-          <p style="margin-top:14px">Want one of these fixed? <a href="{{GITHUB}}/issues">Open an issue</a> or send a pull request.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="band rule" id="install">
-      <div class="wrap split even">
-        <div>
-          <h2>Install</h2>
-          <p>Download the installer, run it, then click <strong>Index this PC</strong>. You can keep working while it reads your files.</p>
-          <div class="actions">
-            <a class="btn" href="{{DOWNLOAD_URL}}" data-track="download_click">{{DOWNLOAD_TEXT}}</a>
-            {{STORE_BUTTON}}
+    <section class="section" id="faq">
+      <div class="container">
+        <h2>Questions</h2>
+        <div class="faq">
+          <div>
+            <h3>Is it really free?</h3>
+            <p>Yes. Hunch is open source under the Apache 2.0 licence. There is no paid tier.</p>
           </div>
-          <p class="note">{{VERSION_NOTE}}</p>
-          <dl class="facts" style="margin-top:20px">
-            <dt>System</dt><dd>Windows 10 or 11, 64-bit</dd>
-            <dt>For AI search</dt><dd>Python 3.12; a GPU helps but isn't needed</dd>
-            <dt>Price</dt><dd>Free</dd>
-          </dl>
+          <div>
+            <h3>Does it need a fast computer?</h3>
+            <p>No. Any 64-bit PC running Windows 10 or 11 works. The first full index takes a while on a laptop. Updates after that are quick.</p>
+          </div>
+          <div>
+            <h3>How do I turn on AI search?</h3>
+            <p>Keyword search works right after install. AI search needs Python 3.12 and a one-time setup, covered in the <a href="{{GITHUB}}#set-up-local-semantic-search-on-windows">setup guide</a>.</p>
+          </div>
+          <div>
+            <h3>How is this different from Windows Search?</h3>
+            <p>Windows Search matches the words you type. Hunch also understands meaning, looks inside photos and recordings, and ranks both kinds of match together. <a href="/semantic-vs-keyword-search">How it works</a></p>
+          </div>
         </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container news">
         <div>
-          <h2>Turn on AI search</h2>
-          <p>Run these once in PowerShell from the Atlas source folder. The full guide is in the <a href="{{GITHUB}}#set-up-local-semantic-search-on-windows">README</a>.</p>
-<pre><code>py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r src-tauri/embedding-requirements.txt
-$env:ATLAS_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path</code></pre>
-          <div class="latest">{{LATEST_CHANGES}}</div>
+          <h2>What's new</h2>
+          <p class="body">Every release is listed in the changelog.</p>
+        </div>
+        {{LATEST_CHANGES}}
+      </div>
+    </section>
+
+    <section class="section closing">
+      <div class="container">
+        <img class="mark" src="/assets/hunch.svg" alt="" width="72" height="72">
+        <h2>Stop digging through folders.</h2>
+        <div class="cta">
+          <a class="button button-primary" href="{{DOWNLOAD_URL}}" data-track="download_click">{{DOWNLOAD_TEXT}}</a>
+          {{STORE_BUTTON}}
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="wrap">
-      <div>
-        <p>Atlas is free and open source under the Apache 2.0 licence.</p>
-        <p>Questions, bugs or ideas: <a href="{{GITHUB}}/issues">open an issue on GitHub</a>.</p>
-      </div>
+  <footer class="footer">
+    <div class="container">
+      <a class="logo" href="/"><img src="/assets/hunch.svg" alt="" width="24" height="24">Hunch</a>
       <nav aria-label="Footer">
         <a href="/changelog">Changelog</a>
-        <a href="/semantic-vs-keyword-search">Meaning vs keyword search</a>
+        <a href="/semantic-vs-keyword-search">How search works</a>
         <a href="/privacy">Privacy</a>
         <a href="{{GITHUB}}">GitHub</a>
+        <a href="{{GITHUB}}/issues">Report a bug</a>
       </nav>
     </div>
   </footer>
+  <script>
+    addEventListener("scroll", () => document.querySelector(".nav").classList.toggle("scrolled", scrollY > 8), { passive: true });
+  </script>
 </body>
 </html>
