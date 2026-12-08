@@ -6,7 +6,7 @@
   <title>Semantic Search vs Keyword Search (FTS): Which Finds Your Files? | Atlas</title>
   <meta name="description" content="Keyword search (SQLite FTS5, BM25) matches words. Semantic search with EmbeddingGemma matches meaning. Here is where each one wins, and why the best desktop search uses both.">
   <link rel="canonical" href="{{SITE_URL}}/semantic-vs-keyword-search">
-  <meta name="theme-color" content="#0f766e">
+  <meta name="theme-color" content="#0b3530">
   {{SITE_VERIFICATION}}
   <link rel="icon" type="image/png" href="/assets/logo.png">
   <meta property="og:type" content="article">
@@ -17,7 +17,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json">
@@ -37,25 +37,24 @@
 <body>
   <header class="site-header">
     <div class="wrap">
-      <a class="brand" href="/"><img src="/assets/logo.png" alt="" width="32" height="32">Atlas</a>
+      <a class="wordmark" href="/"><img src="/assets/logo.png" alt="" width="26" height="26">Atlas</a>
       <nav aria-label="Main">
-        <a href="/#features">Features</a>
-        <a href="/#how">How it works</a>
-        <a href="/#faq">FAQ</a>
+        <a class="optional" href="/#ranking">How it ranks</a>
+        <a class="optional" href="/#install">Install</a>
         <a href="/changelog">Changelog</a>
-        <a class="btn" href="{{GITHUB}}" data-track="github_click">GitHub</a>
+        <a href="{{GITHUB}}" data-track="github_click">GitHub</a>
       </nav>
     </div>
   </header>
 
   <main class="article">
-    <article class="narrow">
+    <article class="wrap prose">
       <h1>Semantic search vs keyword search: which finds your files?</h1>
-      <p class="meta">Updated 8 December 2026 · 6 min read</p>
+      <p class="meta">Updated 8 December 2026</p>
 
       <p>You remember <em>what</em> a document said but not what you named it. Whether your computer can find it depends on which kind of search it runs. There are two kinds: <strong>keyword search</strong>, which matches the words you type, and <strong>semantic search</strong>, which matches what you mean.</p>
 
-      <div class="callout"><p><strong>Short answer:</strong> semantic search finds things keyword search misses, and keyword search finds things semantic search misses. The best results come from running both and merging them. Atlas does exactly that.</p></div>
+      <p>Each one finds files the other misses. The best results come from running both and merging the two lists, which is what Atlas does.</p>
 
       <h2>How keyword search works</h2>
       <p>Keyword search builds an <em>inverted index</em>: a list of every word and the passages that contain it. Atlas uses SQLite's FTS5 engine for this. When you search, FTS5 looks up each word and ranks passages with <strong>BM25</strong>. BM25 scores a passage higher when your words appear in it often, and when those words are rare across your other files.</p>
@@ -81,18 +80,18 @@
           </tbody>
         </table>
       </div>
-      <p>The pattern is clear. Embeddings are better at <em>ideas</em>. Keywords are better at <em>identifiers</em>: names, codes, numbers and rare words where the exact letters matter. Embedding models compress meaning, and an arbitrary string like <code>INV-2291</code> has very little meaning to compress.</p>
+      <p>Embeddings are better at ideas. Keywords are better at identifiers: names, codes, numbers and rare words where the exact letters matter. An embedding model compresses meaning, and an arbitrary string like <code>INV-2291</code> has very little meaning to compress.</p>
 
       <h2>Why the best search uses both</h2>
       <p>Atlas runs both searches for every query and merges the two ranked lists with <strong>Reciprocal Rank Fusion</strong> (RRF). Each passage scores <code>1 / (60 + rank)</code> in every list it appears in, and the scores are added up. A passage near the top of both lists beats one that tops only a single list. RRF needs no tuning, because it uses rank positions rather than raw scores, which are not comparable between BM25 and cosine similarity.</p>
-      <p>This "hybrid search" approach is what modern search engines and retrieval systems use, because each method covers the other's blind spots. It also makes Atlas sturdier. Keyword search is always available, so if the AI model is still loading or not installed, you still get results.</p>
+      <p>Most current search systems combine the two in some way, usually called hybrid search, because each covers the other's blind spots. It also makes Atlas sturdier. Keyword search is always available, so if the AI model is still loading or not installed, you still get results.</p>
 
       <h2>Is semantic search private?</h2>
       <p>It depends on where the model runs. Many "AI search" tools send your files to a cloud service to compute embeddings. Atlas runs EmbeddingGemma locally through a small Python process on your own PC. Your files, the index and your queries stay on your machine.</p>
 
       <h2>Try it</h2>
       <p>Atlas is free and open source for Windows 10 and 11. Index your folders once, then press <kbd>Ctrl</kbd> + <kbd>Win</kbd> + <kbd>Space</kbd> and type what you remember.</p>
-      <div class="cta">
+      <div class="actions">
         <a class="btn" href="{{DOWNLOAD_URL}}" data-track="download_click">{{DOWNLOAD_TEXT}}</a>
         {{STORE_BUTTON}}
         <a class="btn btn-ghost" href="{{GITHUB}}" data-track="star_click">★ Star on GitHub</a>
@@ -102,10 +101,14 @@
 
   <footer class="site-footer">
     <div class="wrap">
-      <span>© 2026 Atlas contributors · Apache 2.0</span>
+      <div>
+        <p>Atlas is free and open source under the Apache 2.0 licence.</p>
+        <p>Questions, bugs or ideas: <a href="{{GITHUB}}/issues">open an issue on GitHub</a>.</p>
+      </div>
       <nav aria-label="Footer">
         <a href="/">Home</a>
-        <a href="{{GITHUB}}">GitHub</a>
+        <a href="/changelog">Changelog</a>
+        <a href="/semantic-vs-keyword-search">Meaning vs keyword search</a>
         <a href="/privacy">Privacy</a>
       </nav>
     </div>

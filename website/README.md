@@ -8,6 +8,10 @@ build.mjs     src/ → dist/, plus the generated changelog page and sitemap
 vercel.json   clean URLs (/changelog, /privacy), caching and security headers
 ```
 
+## Screenshots
+
+`src/assets/screens/` holds real screenshots of the app, rendered from its React code with sample files. To refresh them after the UI changes, use the harness in the app repository, `scripts/screenshots/`.
+
 ## Run it locally
 
 ```bash
@@ -63,4 +67,4 @@ These pages are worth writing next, aimed at what people search for:
 
 ### Available tokens
 
-`{{SITE_URL}}`, `{{GITHUB}}`, `{{DOWNLOAD_URL}}`, `{{DOWNLOAD_TEXT}}`, `{{VERSION_NOTE}}`, `{{STORE_BUTTON}}`, `{{SOFTWARE_VERSION_LD}}`, `{{SITE_VERIFICATION}}`, `{{GA_MEASUREMENT_ID}}`, `{{CHANGELOG}}`, `{{BUILD_DATE}}`. If a page uses an unknown token, the build fails.
+`{{SITE_URL}}`, `{{GITHUB}}`, `{{DOWNLOAD_URL}}`, `{{DOWNLOAD_TEXT}}`, `{{VERSION_NOTE}}`, `{{STORE_BUTTON}}`, `{{SOFTWARE_VERSION_LD}}`, `{{SITE_VERIFICATION}}`, `{{GA_MEASUREMENT_ID}}`, `{{CHANGELOG}}`, `{{LATEST_CHANGES}}`, `{{BUILD_DATE}}`. If a page uses an unknown token, the build fails.

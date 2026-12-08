@@ -8,18 +8,24 @@
   <link rel="canonical" href="{{SITE_URL}}/privacy">
   {{SITE_VERIFICATION}}
   <link rel="icon" type="image/png" href="/assets/logo.png">
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
 </head>
 <body>
   <header class="site-header">
     <div class="wrap">
-      <a class="brand" href="/"><img src="/assets/logo.png" alt="" width="32" height="32">Atlas</a>
+      <a class="wordmark" href="/"><img src="/assets/logo.png" alt="" width="26" height="26">Atlas</a>
+      <nav aria-label="Main">
+        <a class="optional" href="/#ranking">How it ranks</a>
+        <a class="optional" href="/#install">Install</a>
+        <a href="/changelog">Changelog</a>
+        <a href="{{GITHUB}}" data-track="github_click">GitHub</a>
+      </nav>
     </div>
   </header>
   <main class="article">
-    <article class="narrow">
+    <article class="wrap prose">
       <h1>Privacy</h1>
       <p class="meta">Updated 8 December 2026</p>
 
@@ -35,6 +41,19 @@
       <p>Questions? Open an issue on <a href="{{GITHUB}}/issues">GitHub</a>.</p>
     </article>
   </main>
-  <footer class="site-footer"><div class="wrap"><span>© 2026 Atlas contributors · Apache 2.0</span><nav><a href="/">Home</a></nav></div></footer>
+  <footer class="site-footer">
+    <div class="wrap">
+      <div>
+        <p>Atlas is free and open source under the Apache 2.0 licence.</p>
+        <p>Questions, bugs or ideas: <a href="{{GITHUB}}/issues">open an issue on GitHub</a>.</p>
+      </div>
+      <nav aria-label="Footer">
+        <a href="/">Home</a>
+        <a href="/changelog">Changelog</a>
+        <a href="/semantic-vs-keyword-search">Meaning vs keyword search</a>
+        <a href="/privacy">Privacy</a>
+      </nav>
+    </div>
+  </footer>
 </body>
 </html>

@@ -53,18 +53,33 @@ const changelogSource = env.CHANGELOG_FILE
   ? await readFile(env.CHANGELOG_FILE, "utf8")
   : await fetchGitHub(`https://raw.githubusercontent.com/${REPO}/main/CHANGELOG.md`, "text");
 
-function renderChangelog(markdown) {
-  if (!markdown) {
-    return `<p>The changelog could not be loaded. See <a href="${GITHUB}/releases">releases on GitHub</a>.</p>`;
-  }
-  const byTag = new Map(releases.map((r) => [r.tag_name.replace(/^v/, ""), r]));
-  const sections = markdown.split(/^## \[/m).slice(1).map((chunk) => {
+const sections = (changelogSource ?? "")
+  .split(/^## \[/m)
+  .slice(1)
+  .map((chunk) => {
     const [heading, ...body] = chunk.split(/\r?\n/);
     const [, name, date] = heading.match(/^(.+?)\](?:\s*-\s*(\d{4}-\d{2}-\d{2}))?/) ?? [];
     return { name, date, body: body.join("\n").trim() };
-  });
+  })
+  .filter((s) => s.name && s.body);
+
+// The newest changelog section as a short list for the home page.
+function renderLatest() {
+  const first = sections[0];
+  if (!first) return `<p><a href="/changelog">Read the changelog</a></p>`;
+  const items = [...first.body.matchAll(/^- (.+)$/gm)].slice(0, 5).map((m) => `<li>${marked.parseInline(m[1])}</li>`);
+  const title = first.name === "Unreleased"
+    ? "Coming in the next release"
+    : `Version ${escape(first.name)}${first.date ? `, ${formatDate(first.date)}` : ""}`;
+  return `<h3>${title}</h3><ul>${items.join("")}</ul><p><a href="/changelog">Full changelog</a></p>`;
+}
+
+function renderChangelog() {
+  if (!sections.length) {
+    return `<p>The changelog could not be loaded. See <a href="${GITHUB}/releases">releases on GitHub</a>.</p>`;
+  }
+  const byTag = new Map(releases.map((r) => [r.tag_name.replace(/^v/, ""), r]));
   return sections
-    .filter((s) => s.name && s.body)
     .map((s) => {
       const upcoming = s.name === "Unreleased";
       const release = byTag.get(s.name);
@@ -96,12 +111,13 @@ const tokens = {
   DOWNLOAD_TEXT: installer ? "Download for Windows" : "Get Atlas on GitHub",
   VERSION_NOTE: latest
     ? `Version ${escape(version)}, released ${formatDate(latest.published_at)}. <a href="/changelog">What's new</a>`
-    : `Not released yet: build it from source or follow the project on GitHub. <a href="/changelog">Changelog</a>`,
+    : `No installer yet. You can build it from source, or watch the repository to hear about the first release.`,
   SOFTWARE_VERSION_LD: version ? `"softwareVersion": "${escape(version)}",` : "",
   STORE_BUTTON: env.MS_STORE_ID
     ? `<a class="btn btn-ghost" href="https://apps.microsoft.com/detail/${encodeURIComponent(env.MS_STORE_ID)}" data-track="store_click">Get it from Microsoft</a>`
     : "",
-  CHANGELOG: renderChangelog(changelogSource),
+  CHANGELOG: renderChangelog(),
+  LATEST_CHANGES: renderLatest(),
   BUILD_DATE: new Date().toISOString().slice(0, 10),
 };
 
