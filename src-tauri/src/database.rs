@@ -1,4 +1,4 @@
-use rusqlite::{Connection, Result};
+use rusqlite::{Connection, OptionalExtension, Result};
 use std::path::Path;
 
 pub fn open_connection(path: &Path) -> Result<Connection> {
@@ -55,11 +55,48 @@ pub fn migrate(conn: &Connection) -> Result<()> {
          CREATE TABLE IF NOT EXISTS gemma2_vectors (
             chunk_id INTEGER PRIMARY KEY REFERENCES chunks(id) ON DELETE CASCADE,
             embedding BLOB NOT NULL CHECK(length(embedding) = 1024)
-         );
-         DROP TABLE IF EXISTS chunks_fts;",
+         );",
+    )?;
+
+    // Keyword index over the same passages the vectors describe. Older builds
+    // kept a standalone chunks_fts with a different shape, so rebuild it once.
+    let fts: Option<String> = conn
+        .query_row(
+            "SELECT value FROM schema_meta WHERE key = 'chunks_fts'",
+            [],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if fts.as_deref() != Some(FTS_VERSION) {
+        conn.execute_batch(&format!(
+            "BEGIN;
+             DROP TABLE IF EXISTS chunks_fts;
+             CREATE VIRTUAL TABLE chunks_fts USING fts5(
+                content, content='chunks', content_rowid='id',
+                tokenize=\"unicode61 remove_diacritics 2 tokenchars '_'\"
+             );
+             INSERT INTO chunks_fts(chunks_fts) VALUES ('rebuild');
+             INSERT INTO schema_meta(key, value) VALUES ('chunks_fts', '{FTS_VERSION}')
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+             COMMIT;"
+        ))?;
+    }
+    conn.execute_batch(
+        "CREATE TRIGGER IF NOT EXISTS chunks_fts_insert AFTER INSERT ON chunks BEGIN
+            INSERT INTO chunks_fts(rowid, content) VALUES (new.id, new.content);
+         END;
+         CREATE TRIGGER IF NOT EXISTS chunks_fts_delete AFTER DELETE ON chunks BEGIN
+            INSERT INTO chunks_fts(chunks_fts, rowid, content) VALUES ('delete', old.id, old.content);
+         END;
+         CREATE TRIGGER IF NOT EXISTS chunks_fts_update AFTER UPDATE OF content ON chunks BEGIN
+            INSERT INTO chunks_fts(chunks_fts, rowid, content) VALUES ('delete', old.id, old.content);
+            INSERT INTO chunks_fts(rowid, content) VALUES (new.id, new.content);
+         END;",
     )?;
     Ok(())
 }
+
+const FTS_VERSION: &str = "2";
 
 /// VACUUM INTO takes a consistent snapshot, including committed WAL pages.
 pub fn init(
@@ -102,6 +139,31 @@ pub fn init(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn upgrade_replaces_an_old_standalone_keyword_table_and_indexes_existing_passages() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE documents (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+                type TEXT, size INTEGER, modified_at TEXT, indexed_at TEXT, hash TEXT);
+             CREATE TABLE chunks (id INTEGER PRIMARY KEY, document_id INTEGER NOT NULL, content TEXT NOT NULL,
+                page_number INTEGER, slide_number INTEGER, line_start INTEGER, line_end INTEGER);
+             CREATE VIRTUAL TABLE chunks_fts USING fts5(content, path, name);
+             INSERT INTO documents(id, path, name) VALUES (1, 'a.txt', 'a.txt');
+             INSERT INTO chunks(document_id, content) VALUES (1, 'kept passage');",
+        )
+        .unwrap();
+        migrate(&conn).unwrap();
+        migrate(&conn).unwrap();
+        let found: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM chunks_fts WHERE chunks_fts MATCH 'kept'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(found, 1);
+    }
 
     #[test]
     fn first_launch_imports_committed_wal_rows_and_reopen_keeps_local_updates() {

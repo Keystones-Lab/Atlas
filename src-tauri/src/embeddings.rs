@@ -1,11 +1,15 @@
 use serde::Deserialize;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 pub const DIM: usize = 256;
 const WORKER: &str = include_str!("embedding_worker.py");
 static PROCESS: Mutex<Option<Worker>> = Mutex::new(None);
+/// True while a loaded worker is available. Search reads this so it never waits
+/// for the model to load: until then it answers from the keyword index alone.
+static READY: AtomicBool = AtomicBool::new(false);
 
 #[derive(Deserialize)]
 struct Reply {
@@ -84,19 +88,26 @@ impl Worker {
     }
 }
 
-pub fn ensure_ready() -> Result<(), String> {
+pub fn is_ready() -> bool {
+    READY.load(Ordering::SeqCst)
+}
+
+fn worker_slot() -> Result<std::sync::MutexGuard<'static, Option<Worker>>, String> {
     let mut slot = PROCESS.lock().map_err(|e| e.to_string())?;
     if slot.is_none() {
+        READY.store(false, Ordering::SeqCst);
         *slot = Some(Worker::start()?);
+        READY.store(true, Ordering::SeqCst);
     }
-    Ok(())
+    Ok(slot)
+}
+
+pub fn ensure_ready() -> Result<(), String> {
+    worker_slot().map(|_| ())
 }
 
 pub fn encode(kind: &str, value: &str, title: &str) -> Result<Vec<f32>, String> {
-    let mut slot = PROCESS.lock().map_err(|e| e.to_string())?;
-    if slot.is_none() {
-        *slot = Some(Worker::start()?);
-    }
+    let mut slot = worker_slot()?;
     let worker = slot.as_mut().ok_or("Missing embedding runtime")?;
     let request = serde_json::json!({ "kind": kind, "value": value, "title": title });
     let response = writeln!(worker.input, "{request}")
@@ -105,6 +116,7 @@ pub fn encode(kind: &str, value: &str, title: &str) -> Result<Vec<f32>, String> 
     let reply = match response {
         Ok(reply) => reply,
         Err(error) => {
+            READY.store(false, Ordering::SeqCst);
             *slot = None;
             return Err(error);
         }

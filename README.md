@@ -56,7 +56,19 @@ npm run tauri dev
 
 For an installed copy, set the user environment variable `ATLAS_PYTHON` to that interpreter's absolute path before starting Atlas. Development builds detect the project's `.venv`. Installed builds fall back to `python` from PATH. The first index update downloads the model weights to the Hugging Face cache. Inference runs on the PC. To use a populated cache offline, set `HF_HUB_OFFLINE=1`.
 
-Choose **Update index** once after upgrading. Atlas imports the old catalog and focus history when it finds the previous database, then builds vectors for the files it can still read. You can browse the Library and search by filename during conversion. Each later update re-embeds changed files. Search compares your query with passages, slides, PDF text, images, audio (WAV, FLAC, MP3, OGG), and up to eight frames sampled across each video. Image-only PDFs currently have a filename or extraction notice. Files larger than 80 MB are skipped.
+Choose **Update index** once after upgrading. Atlas imports the old catalog and focus history when it finds the previous database, then builds vectors for the files it can still read. You can browse the Library and search during conversion.
+
+### How search works
+
+Atlas runs two searches for every query and merges them:
+
+| | Keyword search (SQLite FTS5, BM25) | Meaning search (EmbeddingGemma 2) |
+|---|---|---|
+| Finds | The exact words you typed: `ERR_4021`, `INV-2291`, `parse_config` | Passages that mean the same thing: *"fix a leaking sink"* finds *"replace the worn washer"* |
+| Works on | Text | Text, images, audio and video |
+| Needs | Nothing | The local Python runtime and model |
+
+The two ranked lists are combined with Reciprocal Rank Fusion, so a passage both methods agree on comes first. Keyword search is always on. If Python or the model is missing, Atlas indexes files for keywords only and embeds them on a later **Update index** once the model is available. The model loads in the background at startup, and search uses it as soon as it is ready. Each later update re-embeds changed files. Search compares your query with passages, slides, PDF text, images, audio (WAV, FLAC, MP3, OGG), and up to eight frames sampled across each video. Image-only PDFs currently have a filename or extraction notice. Files larger than 80 MB are skipped.
 
 Closing the dashboard minimizes it so Spotlight remains available. Restore it from the taskbar. Choose **Quit Atlas** in the dashboard to exit.
 

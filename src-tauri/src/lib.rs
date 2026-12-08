@@ -190,9 +190,20 @@ fn spawn_index(app: tauri::AppHandle, flag: Arc<IndexingFlag>) -> Result<(), Str
                         skipped: report.skipped,
                         scanned: report.scanned,
                         roots: report.roots,
-                        error: report
-                            .first_error
-                            .map(|e| format!("{} files failed. First error: {e}", report.failed)),
+                        error: [
+                            report.notice,
+                            report.first_error.map(|e| {
+                                format!("{} files failed. First error: {e}", report.failed)
+                            }),
+                        ]
+                        .into_iter()
+                        .flatten()
+                        .reduce(|a, b| {
+                            format!(
+                                "{a}
+{b}"
+                            )
+                        }),
                     },
                 );
             }
@@ -313,6 +324,19 @@ pub fn run() {
             }
             let conn = database::init(&path, &legacy)?;
             app.manage(path);
+
+            // Load EmbeddingGemma in the background when there are vectors to
+            // search. Until it is ready, search answers from the keyword index.
+            let has_vectors = conn
+                .query_row("SELECT EXISTS(SELECT 1 FROM gemma2_vectors)", [], |r| r.get(0))
+                .unwrap_or(false);
+            if has_vectors {
+                std::thread::spawn(|| {
+                    if let Err(error) = embeddings::ensure_ready() {
+                        eprintln!("Semantic search unavailable, using keywords only: {error}");
+                    }
+                });
+            }
 
             let db = Arc::new(Mutex::new(conn));
             app.manage(db.clone());

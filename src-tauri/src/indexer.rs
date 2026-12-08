@@ -98,6 +98,8 @@ pub struct FilePreview {
 
 #[derive(Debug, Serialize, Clone)]
 pub struct IndexReport {
+    /// Set when EmbeddingGemma could not load and files were indexed for keywords only.
+    pub notice: Option<String>,
     pub failed: usize,
     pub first_error: Option<String>,
     pub indexed: usize,
@@ -603,7 +605,9 @@ where
     let roots = default_index_roots()?;
     let mut failed = 0;
     let mut first_error = None;
-    let mut model_ready = false;
+    // None until the first changed file needs it; then whether the model loaded.
+    let mut semantic: Option<bool> = None;
+    let mut notice = None;
     let mut indexed = 0usize;
     let mut skipped = 0usize;
     let mut scanned = 0usize;
@@ -623,33 +627,46 @@ where
                 Err(_) => continue,
             };
 
-            // Skip unchanged files (same size + mtime fingerprint).
-            if let Ok(Some(old_hash)) = stored_hash(conn, &doc.path) {
-                if old_hash == doc.hash {
-                    skipped += 1;
-                    if scanned % 25 == 0 {
-                        on_progress(IndexProgress {
-                            indexed,
-                            skipped,
-                            scanned,
-                            current_path: path.clone(),
-                        });
-                    }
-                    continue;
-                }
-            }
-
-            if !model_ready {
+            // Skip unchanged files (same size + mtime fingerprint). A file indexed
+            // without the model is stored under a lexical fingerprint, so it is
+            // embedded on a later run once the model is available.
+            let stored = stored_hash(conn, &doc.path).ok().flatten();
+            let unchanged = |semantic: Option<bool>| match (&stored, semantic) {
+                (Some(old), Some(false)) => *old == lexical_fingerprint(&doc.hash),
+                (Some(old), _) => *old == doc.hash,
+                (None, _) => false,
+            };
+            if !unchanged(semantic) && semantic.is_none() {
                 on_progress(IndexProgress {
                     indexed,
                     skipped,
                     scanned,
                     current_path: "Loading EmbeddingGemma 2".into(),
                 });
-                embeddings::ensure_ready()?;
-                model_ready = true;
+                semantic = Some(match embeddings::ensure_ready() {
+                    Ok(()) => true,
+                    Err(error) => {
+                        notice = Some(format!(
+                            "EmbeddingGemma 2 is unavailable, so files were indexed for keyword search only. {error}"
+                        ));
+                        false
+                    }
+                });
             }
-            match index_document_content(conn, &doc) {
+            if unchanged(semantic) {
+                skipped += 1;
+                if scanned % 25 == 0 {
+                    on_progress(IndexProgress {
+                        indexed,
+                        skipped,
+                        scanned,
+                        current_path: path.clone(),
+                    });
+                }
+                continue;
+            }
+
+            match index_document_content(conn, &doc, semantic == Some(true)) {
                 Ok(()) => indexed += 1,
                 Err(error) => {
                     failed += 1;
@@ -668,6 +685,7 @@ where
     }
 
     Ok(IndexReport {
+        notice,
         failed,
         first_error,
         indexed,
@@ -691,8 +709,26 @@ fn stored_hash(conn: &Connection, path: &str) -> SqlResult<Option<String>> {
     Ok(value.flatten().filter(|h| !h.is_empty()))
 }
 
-fn index_document_content(conn: &Connection, doc: &DocumentsType) -> Result<(), String> {
+fn lexical_fingerprint(hash: &str) -> String {
+    format!("lexical-{hash}")
+}
+
+fn index_document_content(
+    conn: &Connection,
+    doc: &DocumentsType,
+    semantic: bool,
+) -> Result<(), String> {
     let media = media_kind(&doc.file_type);
+    let stored_doc;
+    let doc = if semantic {
+        doc
+    } else {
+        stored_doc = DocumentsType {
+            hash: lexical_fingerprint(&doc.hash),
+            ..doc.clone()
+        };
+        &stored_doc
+    };
     let chunks = if let Some(kind) = media {
         vec![TextChunk {
             content: format!("{} ({kind})", doc.name),
@@ -710,9 +746,18 @@ fn index_document_content(conn: &Connection, doc: &DocumentsType) -> Result<(), 
         let mut chars = chunk.content.chars().peekable();
         while chars.peek().is_some() {
             let content: String = chars.by_ref().take(4000).collect();
-            let input = if media.is_some() { &doc.path } else { &content };
-            let vector = embeddings::encode(media.unwrap_or("text"), input, &doc.name)?;
-            let bytes: Vec<u8> = vector.iter().flat_map(|x| x.to_le_bytes()).collect();
+            let bytes = if semantic {
+                let input = if media.is_some() { &doc.path } else { &content };
+                let vector = embeddings::encode(media.unwrap_or("text"), input, &doc.name)?;
+                Some(
+                    vector
+                        .iter()
+                        .flat_map(|x| x.to_le_bytes())
+                        .collect::<Vec<u8>>(),
+                )
+            } else {
+                None
+            };
             passages.push((chunk, content, bytes));
         }
     }
@@ -726,10 +771,12 @@ fn index_document_content(conn: &Connection, doc: &DocumentsType) -> Result<(), 
             tx.execute("INSERT INTO chunks(document_id, content, page_number, slide_number, line_start, line_end)
                         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                 params![id, content, chunk.page_number, chunk.slide_number, chunk.line_start, chunk.line_end])?;
-            tx.execute(
-                "INSERT INTO gemma2_vectors(chunk_id, embedding) VALUES (?1, ?2)",
-                params![tx.last_insert_rowid(), bytes],
-            )?;
+            if let Some(bytes) = bytes {
+                tx.execute(
+                    "INSERT INTO gemma2_vectors(chunk_id, embedding) VALUES (?1, ?2)",
+                    params![tx.last_insert_rowid(), bytes],
+                )?;
+            }
         }
         tx.commit()
     };
@@ -808,6 +855,9 @@ fn hit_location(
     }
 }
 
+/// Hybrid search: exact filename matches first, then passages ranked by fusing
+/// BM25 keyword ranks with EmbeddingGemma cosine ranks. Without a loaded model
+/// it still answers from the keyword index, so search never blocks on Python.
 pub fn search(conn: &Connection, query: &str, limit: usize) -> Result<Vec<SearchHit>, String> {
     let query = query.trim();
     if query.is_empty() || limit == 0 {
@@ -818,13 +868,40 @@ pub fn search(conn: &Connection, query: &str, limit: usize) -> Result<Vec<Search
             r.get(0)
         })
         .map_err(|e| e.to_string())?;
-    let vector = if has_vectors {
-        embeddings::encode("query", query, "")?
+    let vector = if has_vectors && embeddings::is_ready() {
+        embeddings::encode("query", query, "").unwrap_or_else(|error| {
+            eprintln!("Semantic search skipped: {error}");
+            Vec::new()
+        })
     } else {
         Vec::new()
     };
     ranked_hits(conn, query, &vector, limit).map_err(|e| e.to_string())
 }
+
+/// Turn free text into a forgiving FTS5 query: every word is quoted (so input
+/// such as `C++` or `-v` cannot break the syntax) and any word may match. The
+/// last word also matches as a prefix, for search-as-you-type.
+fn build_fts_query(query: &str) -> Option<String> {
+    let words: Vec<String> = query
+        .split(|c: char| !c.is_alphanumeric() && c != '_')
+        .filter(|w| !w.is_empty())
+        .take(16)
+        .map(|w| format!("\"{w}\""))
+        .collect();
+    let mut fts = words.join(" OR ");
+    if fts.is_empty() {
+        return None;
+    }
+    if query.ends_with(|c: char| c.is_alphanumeric() || c == '_') {
+        fts.push('*');
+    }
+    Some(fts)
+}
+
+/// Reciprocal Rank Fusion constant from Cormack et al. (2009). It lets a passage
+/// that both retrievers agree on beat one that tops only a single list.
+const RRF_K: f32 = 60.0;
 
 fn ranked_hits(
     conn: &Connection,
@@ -855,9 +932,6 @@ fn ranked_hits(
     })? {
         hits.push(row?);
     }
-    if vector.is_empty() {
-        return Ok(hits);
-    }
     // Keep literal navigation available without letting a common folder name
     // consume every slot before a content match can be shown.
     let extra_names = hits.split_off(hits.len().min(3).min(limit));
@@ -865,47 +939,83 @@ fn ranked_hits(
     if remaining == 0 {
         return Ok(hits);
     }
-    // Both sides are unit vectors. Their dot product is cosine similarity.
-    // Retain just the best K IDs while streaming the on-disk vectors.
-    let mut ranked: Vec<(f32, i64)> = Vec::with_capacity(remaining + 1);
-    let mut scan =
-        tx.prepare("SELECT chunk_id, embedding FROM gemma2_vectors ORDER BY chunk_id")?;
-    let mut rows = scan.query([])?;
-    while let Some(row) = rows.next()? {
-        let blob = row.get_ref(1)?.as_blob()?;
-        if blob.len() != vector.len() * 4 {
-            continue;
-        }
-        let score: f32 = blob
-            .chunks_exact(4)
-            .zip(vector)
-            .map(|(b, q)| f32::from_le_bytes([b[0], b[1], b[2], b[3]]) * q)
-            .sum();
-        let pos = ranked.partition_point(|(other, _)| *other >= score);
-        if pos < remaining {
-            ranked.insert(pos, (score, row.get(0)?));
-            ranked.truncate(remaining);
+    let pool = (remaining * 2).max(50);
+    let mut fused: std::collections::HashMap<i64, f32> = std::collections::HashMap::new();
+    let mut snippets: std::collections::HashMap<i64, String> = std::collections::HashMap::new();
+
+    if let Some(fts) = build_fts_query(query) {
+        let mut stmt = tx.prepare(
+            "SELECT rowid, snippet(chunks_fts, 0, '⟦', '⟧', '…', 24) FROM chunks_fts
+             WHERE chunks_fts MATCH ?1 ORDER BY bm25(chunks_fts) LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![fts, pool as i64], |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+        })?;
+        for (rank, row) in rows.enumerate() {
+            let (id, snippet) = row?;
+            *fused.entry(id).or_default() += 1.0 / (RRF_K + rank as f32 + 1.0);
+            snippets.insert(id, snippet);
         }
     }
+
+    if !vector.is_empty() {
+        // Both sides are unit vectors. Their dot product is cosine similarity.
+        // Retain just the best K IDs while streaming the on-disk vectors.
+        let mut ranked: Vec<(f32, i64)> = Vec::with_capacity(pool + 1);
+        let mut scan = tx.prepare("SELECT chunk_id, embedding FROM gemma2_vectors")?;
+        let mut rows = scan.query([])?;
+        while let Some(row) = rows.next()? {
+            let blob = row.get_ref(1)?.as_blob()?;
+            if blob.len() != vector.len() * 4 {
+                continue;
+            }
+            let score: f32 = blob
+                .chunks_exact(4)
+                .zip(vector)
+                .map(|(b, q)| f32::from_le_bytes([b[0], b[1], b[2], b[3]]) * q)
+                .sum();
+            let pos = ranked.partition_point(|(other, _)| *other >= score);
+            if pos < pool {
+                ranked.insert(pos, (score, row.get(0)?));
+                ranked.truncate(pool);
+            }
+        }
+        for (rank, (_, id)) in ranked.into_iter().enumerate() {
+            *fused.entry(id).or_default() += 1.0 / (RRF_K + rank as f32 + 1.0);
+        }
+    }
+
+    let mut order: Vec<(i64, f32)> = fused.into_iter().collect();
+    order.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    order.truncate(remaining);
+
     let mut select = tx.prepare(
         "SELECT d.path, d.name, d.type, substr(c.content,1,200), c.line_start, c.line_end, c.page_number, c.slide_number
          FROM chunks c JOIN documents d ON d.id = c.document_id WHERE c.id = ?1")?;
-    for (_, id) in ranked {
-        hits.push(select.query_row([id], |r| {
-            let (start, end, page, slide) = (r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?);
-            Ok(SearchHit {
-                chunk_id: Some(id),
-                path: r.get(0)?,
-                name: r.get(1)?,
-                file_type: r.get(2)?,
-                snippet: r.get(3)?,
-                line_start: start,
-                line_end: end,
-                page_number: page,
-                slide_number: slide,
-                location: hit_location(page, slide, start, end),
+    for (id, _) in order {
+        let hit = select
+            .query_row([id], |r| {
+                let (start, end, page, slide) = (r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?);
+                Ok(SearchHit {
+                    chunk_id: Some(id),
+                    path: r.get(0)?,
+                    name: r.get(1)?,
+                    file_type: r.get(2)?,
+                    snippet: r.get(3)?,
+                    line_start: start,
+                    line_end: end,
+                    page_number: page,
+                    slide_number: slide,
+                    location: hit_location(page, slide, start, end),
+                })
             })
-        })?);
+            .optional()?;
+        if let Some(mut hit) = hit {
+            if let Some(snippet) = snippets.remove(&id) {
+                hit.snippet = snippet;
+            }
+            hits.push(hit);
+        }
     }
     hits.extend(extra_names.into_iter().take(limit - hits.len()));
     Ok(hits)
@@ -1080,6 +1190,94 @@ mod tests {
             selected.snippet
         );
     }
+    fn add_chunk(conn: &Connection, content: &str, vector: Option<f32>) -> i64 {
+        conn.execute(
+            "INSERT INTO chunks(document_id, content, line_start, line_end) VALUES (1, ?1, 1, 1)",
+            [content],
+        )
+        .unwrap();
+        let id = conn.last_insert_rowid();
+        if let Some(score) = vector {
+            let mut v = vec![0.0_f32; embeddings::DIM];
+            v[0] = score;
+            v[1] = (1.0 - score * score).sqrt();
+            let blob: Vec<u8> = v.iter().flat_map(|x| x.to_le_bytes()).collect();
+            conn.execute(
+                "INSERT INTO gemma2_vectors VALUES (?1, ?2)",
+                params![id, blob],
+            )
+            .unwrap();
+        }
+        id
+    }
+
+    #[test]
+    fn keyword_search_works_without_the_model_and_highlights_exact_tokens() {
+        let conn = fixture();
+        add_chunk(
+            &conn,
+            "Deploy failed with ERR_4021 on the build server",
+            None,
+        );
+        add_chunk(
+            &conn,
+            "Quarterly invoice summary for the finance team",
+            None,
+        );
+        let hits = search(&conn, "err_4021", 5).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert!(
+            hits[0].snippet.contains("⟦ERR_4021⟧"),
+            "{}",
+            hits[0].snippet
+        );
+        // Prefix match on the word still being typed, and FTS syntax is inert.
+        assert_eq!(search(&conn, "quarter", 5).unwrap().len(), 1);
+        assert!(search(&conn, "\"\" OR -NEAR(", 5).is_ok());
+    }
+
+    #[test]
+    fn fusion_ranks_a_passage_both_retrievers_agree_on_first() {
+        let conn = fixture();
+        let semantic_only = add_chunk(&conn, "how to fix a dripping tap", Some(0.95));
+        let both = add_chunk(&conn, "replace the washer in the faucet", Some(0.9));
+        let keyword_only = add_chunk(&conn, "washer and dryer manual", None);
+        let mut query = vec![0.0_f32; embeddings::DIM];
+        query[0] = 1.0;
+        let hits = ranked_hits(&conn, "washer", &query, 3).unwrap();
+        let ids: Vec<_> = hits.iter().map(|h| h.chunk_id.unwrap()).collect();
+        assert_eq!(ids[0], both);
+        assert!(ids.contains(&semantic_only) && ids.contains(&keyword_only));
+    }
+
+    #[test]
+    fn keyword_index_follows_reindexing() {
+        let conn = fixture();
+        add_chunk(&conn, "alpha", None);
+        assert_eq!(search(&conn, "alpha", 5).unwrap().len(), 1);
+        conn.execute("DELETE FROM chunks WHERE document_id = 1", [])
+            .unwrap();
+        add_chunk(&conn, "beta", None);
+        assert!(search(&conn, "alpha", 5).unwrap().is_empty());
+        assert_eq!(search(&conn, "beta", 5).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn without_the_model_files_are_kept_for_keywords_and_marked_for_embedding() {
+        let dir = std::env::temp_dir().join(format!("atlas-lexical-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("note.txt");
+        std::fs::write(&path, "Invoice INV-2291 is overdue").unwrap();
+        let conn = fixture();
+        let doc = path_to_document(path.to_str().unwrap()).unwrap();
+        index_document_content(&conn, &doc, false).unwrap();
+        let stored = stored_hash(&conn, &doc.path).unwrap().unwrap();
+        assert_eq!(stored, lexical_fingerprint(&doc.hash));
+        assert_ne!(stored, doc.hash);
+        assert_eq!(search(&conn, "INV-2291", 5).unwrap()[0].name, "note.txt");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     #[ignore = "requires the local EmbeddingGemma 2 runtime and weights"]
     fn local_model_indexes_and_retrieves_an_actual_file() {
@@ -1097,9 +1295,10 @@ mod tests {
         std::fs::write(&other, "The orchestra will perform a piano concerto.").unwrap();
         for file in [&path, &other] {
             let doc = path_to_document(file.to_str().unwrap()).unwrap();
-            index_document_content(&conn, &doc).unwrap();
+            index_document_content(&conn, &doc, true).unwrap();
             assert_eq!(stored_hash(&conn, &doc.path).unwrap(), Some(doc.hash));
         }
+        embeddings::ensure_ready().unwrap();
         let hits = search(&conn, "How do I repair a leaking sink?", 2).unwrap();
         assert_eq!(hits[0].name, "a.txt");
         let hit = &hits[0];
