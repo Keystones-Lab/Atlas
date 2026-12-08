@@ -1278,7 +1278,7 @@ mod tests {
 
     #[test]
     fn without_the_model_files_are_kept_for_keywords_and_marked_for_embedding() {
-        let dir = std::env::temp_dir().join(format!("atlas-lexical-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hunch-lexical-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("note.txt");
         std::fs::write(&path, "Invoice INV-2291 is overdue").unwrap();
@@ -1295,7 +1295,7 @@ mod tests {
     #[test]
     #[ignore = "requires the local EmbeddingGemma 2 runtime and weights"]
     fn local_model_indexes_and_retrieves_an_actual_file() {
-        let dir = std::env::temp_dir().join(format!("atlas-search-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hunch-search-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let conn = fixture();
         conn.pragma_update(None, "foreign_keys", true).unwrap();

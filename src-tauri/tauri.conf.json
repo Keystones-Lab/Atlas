@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Atlas",
+        "title": "Hunch",
         "width": 1280,
         "height": 800,
         "minWidth": 960,
@@ -21,7 +21,7 @@
       },
       {
         "label": "spotlight",
-        "title": "Atlas Spotlight",
+        "title": "Hunch Spotlight",
         "width": 1000,
         "height": 620,
         "resizable": true,

@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Atlas guide — Rust shell</title>
+  <title>Hunch guide — Rust shell</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <p class="brand">Atlas guide <span>lib.rs and main.rs</span></p>
+    <p class="brand">Hunch guide <span>lib.rs and main.rs</span></p>
     <nav class="pages">
       <a href="index.html">Start</a>
       <a href="architecture.html">Architecture</a>
@@ -145,7 +145,7 @@
       <li><code>setup</code> closure:
         <ol>
           <li><code>database::init().expect(...)</code>. A failure here panics and the app does not start. The message is <code>"failed to initialize database"</code>.</li>
-          <li>Print <code>Database ready at database/atlas.db</code>.</li>
+          <li>Print <code>Database ready at database/hunch.db</code>.</li>
           <li>Wrap the connection in <code>Arc&lt;Mutex&lt;_&gt;&gt;</code> and <code>manage</code> it.</li>
           <li><code>activity::start_tracker(app.handle().clone(), db)</code>. The tracker thread starts before the windows finish showing.</li>
           <li>A comment records that auto-index on launch is intentionally not done.</li>

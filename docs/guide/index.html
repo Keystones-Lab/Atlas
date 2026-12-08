@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Atlas guide — start here</title>
+  <title>Hunch guide — start here</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -11,7 +11,7 @@
 </head>
 <body>
   <header class="topbar">
-    <p class="brand">Atlas guide <span>how this repo actually works</span></p>
+    <p class="brand">Hunch guide <span>how this repo actually works</span></p>
     <nav class="pages">
       <a href="index.html" aria-current="page">Start</a>
       <a href="architecture.html">Architecture</a>
@@ -27,7 +27,7 @@
     </nav>
   </header>
   <main class="wrap">
-    <h1>Atlas, explained from the first line</h1>
+    <h1>Hunch, explained from the first line</h1>
     <p class="lede">This guide is a map of the code that is actually in this repository. It follows every function, every SQLite table, every <code>invoke</code>, and every window, in plain language. Open this folder in a browser and use the links across the top.</p>
 
     <div class="card">
@@ -35,9 +35,9 @@
       Start on this page so the pieces have names. Then read <a href="architecture.html">Architecture</a> and <a href="journeys.html">Data journeys</a> if you want the story. Use <a href="indexer.html">Indexer functions</a>, <a href="fts.html">FTS</a>, and <a href="frontend.html">UI and interfaces</a> when you need a single function or a single TypeScript shape. Use <a href="extending.html">Upgrade and reuse</a> when you want to change it or call it from another project.
     </div>
 
-    <h2>What Atlas is</h2>
-    <p>Atlas is a desktop app built with <strong>Tauri 2</strong>. The window you see is a web page (React + TypeScript). The work that touches the computer is Rust.</p>
-    <p>The product name in <code>package.json</code> and <code>Cargo.toml</code> is <code>files</code>. The window title is <strong>Atlas</strong>. The Rust library the executable calls is <code>files_lib</code>.</p>
+    <h2>What Hunch is</h2>
+    <p>Hunch is a desktop app built with <strong>Tauri 2</strong>. The window you see is a web page (React + TypeScript). The work that touches the computer is Rust.</p>
+    <p>The product name in <code>package.json</code> and <code>Cargo.toml</code> is <code>files</code>. The window title is <strong>Hunch</strong>. The Rust library the executable calls is <code>files_lib</code>.</p>
     <p>Four jobs are wired up today:</p>
     <ol>
       <li><strong>Observe</strong> — CPU, memory, disk C:, and the top processes.</li>
@@ -78,10 +78,10 @@
         <tr><th>Piece</th><th>Status in this code</th></tr>
       </thead>
       <tbody>
-        <tr><td>Database file <code>database/atlas.db</code> created at startup</td><td>Working. Path is relative to the process working directory.</td></tr>
+        <tr><td>Database file <code>database/hunch.db</code> created at startup</td><td>Working. Path is relative to the process working directory.</td></tr>
         <tr><td>Tables <code>documents</code>, <code>chunks</code>, <code>activity_events</code>, <code>schema_meta</code>, virtual table <code>chunks_fts</code></td><td>Created by <code>migrate</code>.</td></tr>
         <tr><td>Live CPU / RAM / disk C: and top 15 processes</td><td>Polled from the dashboard every 2 seconds.</td></tr>
-        <tr><td>Foreground window tracking</td><td>Background thread every 750 ms. Skips Atlas itself. Writes SQLite and emits <code>activity-changed</code>.</td></tr>
+        <tr><td>Foreground window tracking</td><td>Background thread every 750 ms. Skips Hunch itself. Writes SQLite and emits <code>activity-changed</code>.</td></tr>
         <tr><td>Index button</td><td>Starts one background index. Skips unchanged files using a size + modified-time fingerprint.</td></tr>
         <tr><td>Search in the Find tab and in Spotlight</td><td>FTS on chunk text, then filename <code>LIKE</code>.</td></tr>
         <tr><td>Spotlight preview</td><td>Shows the snippet immediately, then replaces it with stored chunk text from SQLite.</td></tr>

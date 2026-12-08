@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Atlas guide — invoke and events</title>
+  <title>Hunch guide — invoke and events</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <p class="brand">Atlas guide <span>invoke and events</span></p>
+    <p class="brand">Hunch guide <span>invoke and events</span></p>
     <nav class="pages">
       <a href="index.html">Start</a>
       <a href="architecture.html">Architecture</a>
@@ -174,7 +174,7 @@
         <tr>
           <td><code>activity-changed</code></td>
           <td><code>ActivityEvent</code>. <code>process_id</code> is included only when it is <code>Some</code>, because of <code>skip_serializing_if</code>. The UI interface does not declare <code>process_id</code>, so it ignores that extra field.</td>
-          <td>activity thread, only when the foreground app/title/path changed, and only for windows that are not Atlas itself</td>
+          <td>activity thread, only when the foreground app/title/path changed, and only for windows that are not Hunch itself</td>
           <td><code>App</code>. Sets the focus card and prepends history, capped at 20 items in memory.</td>
         </tr>
         <tr>

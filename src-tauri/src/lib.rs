@@ -311,7 +311,7 @@ fn semantic_status() -> embeddings::Status {
 }
 
 #[tauri::command]
-fn quit_atlas(app: tauri::AppHandle) {
+fn quit_app(app: tauri::AppHandle) {
     app.exit(0);
 }
 
@@ -321,8 +321,15 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(Arc::new(IndexingFlag(AtomicBool::new(false))))
         .setup(|app| {
-            let path = app.path().app_local_data_dir()?.join("atlas.db");
-            let mut legacy = vec![PathBuf::from("database/atlas.db"), PathBuf::from("src-tauri/database/atlas.db")];
+            let path = app.path().app_local_data_dir()?.join("hunch.db");
+            // Earlier builds were called Atlas: on first launch, import the first of their databases found.
+            let data = app.path().local_data_dir()?;
+            let mut legacy = vec![
+                app.path().app_local_data_dir()?.join("atlas.db"),
+                data.join("com.hp.files").join("atlas.db"),
+                PathBuf::from("database/atlas.db"),
+                PathBuf::from("src-tauri/database/atlas.db"),
+            ];
             #[cfg(debug_assertions)]
             legacy.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("database/atlas.db"));
             if let Some(dir) = std::env::current_exe()?.parent() {
@@ -390,7 +397,7 @@ pub fn run() {
                 }
                 if !registered_any {
                     eprintln!(
-                        "No global Spotlight shortcut could be registered. Use the Spotlight button in Atlas."
+                        "No global Spotlight shortcut could be registered. Use the Spotlight button in Hunch."
                     );
                 }
             }
@@ -421,7 +428,7 @@ pub fn run() {
             open_spotlight_window,
             hide_spotlight,
             semantic_status,
-            quit_atlas
+            quit_app
         ])
         .run(tauri::generate_context!())
         .expect("Error while running tauri application")

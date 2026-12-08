@@ -72,7 +72,7 @@ function highlightPreview(content: string, query: string) {
   );
 }
 
-/** Standalone Wispr-style overlay window — does not raise the main Atlas UI. */
+/** Standalone Wispr-style overlay window — does not raise the main Hunch window. */
 export default function SpotlightWindow() {
   const [query, setQuery] = useState("");
   const [revision, setRevision] = useState(0);
@@ -222,7 +222,7 @@ export default function SpotlightWindow() {
                 ))
               ) : hits.length === 0 ? (
                 <li className="spotlight-empty">
-                  {error || "No matches. Run Update index from Atlas first."}
+                  {error || "No matches. Run Update index in Hunch first."}
                 </li>
               ) : (
                 hits.map((hit, index) => (

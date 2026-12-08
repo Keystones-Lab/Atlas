@@ -6,7 +6,7 @@
 # will have schema files for capabilities auto-completion
 /gen/schemas
 
-# Local Atlas index (machine-specific; recreate via Update index)
+# Local Hunch index (machine-specific; recreate via Update index)
 /database/
 *.db
 *.db-shm

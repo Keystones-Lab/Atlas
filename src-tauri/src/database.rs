@@ -172,10 +172,10 @@ mod tests {
             .unwrap()
             .as_nanos();
         let dir =
-            std::env::temp_dir().join(format!("atlas-migration-{}-{unique}", std::process::id()));
+            std::env::temp_dir().join(format!("hunch-migration-{}-{unique}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let source = dir.join("legacy.db");
-        let destination = dir.join("user").join("atlas.db");
+        let destination = dir.join("user").join("hunch.db");
         let old = open_connection(&source).unwrap();
         old.pragma_update(None, "journal_mode", "WAL").unwrap();
         migrate(&old).unwrap();

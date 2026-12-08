@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Atlas guide — data journeys</title>
+  <title>Hunch guide — data journeys</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <p class="brand">Atlas guide <span>data journeys</span></p>
+    <p class="brand">Hunch guide <span>data journeys</span></p>
     <nav class="pages">
       <a href="index.html">Start</a>
       <a href="architecture.html">Architecture</a>
@@ -36,7 +36,7 @@
       <li>The opener plugin is registered. The indexing flag is stored, set to false.</li>
       <li><code>setup</code> calls <code>database::init</code>.
         <ul>
-          <li><code>open_connection</code> creates <code>database/</code> if needed, opens or creates <code>atlas.db</code>, sets WAL and a 5 second busy timeout.</li>
+          <li><code>open_connection</code> creates <code>database/</code> if needed, opens or creates <code>hunch.db</code>, sets WAL and a 5 second busy timeout.</li>
           <li><code>migrate</code> creates <code>documents</code>, <code>chunks</code>, <code>activity_events</code>, and <code>schema_meta</code> if they are missing.</li>
           <li>If <code>fts_version</code> is not <code>3</code>, it drops and recreates <code>chunks_fts</code> and writes the version.</li>
         </ul>
@@ -125,7 +125,7 @@
     <h2>6. You switch to another application</h2>
     <ol>
       <li>Within about 750 ms the tracker calls <code>get_active_window</code>.</li>
-      <li>If the PID is Atlas, nothing happens.</li>
+      <li>If the PID is Hunch, nothing happens.</li>
       <li>If the app, title, and path tuple changed, it locks the managed connection, sets <code>ended_at</code> on every still-open activity row, inserts a new row with an empty <code>ended_at</code>, unlocks, and emits <code>activity-changed</code>.</li>
       <li>The dashboard, if it is still mounted (it is, even when minimized; hide is not called on main), updates the focus card and prepends history.</li>
       <li>Spotlight does not listen for this event. Its UI does not show the active window.</li>
