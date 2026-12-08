@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Atlas guide — activity</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <p class="brand">Atlas guide <span>activity.rs</span></p>
+    <nav class="pages">
+      <a href="index.html">Start</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="ipc.html">Invoke and events</a>
+      <a href="frontend.html">UI and interfaces</a>
+      <a href="rust-shell.html">Rust shell</a>
+      <a href="database.html">SQLite</a>
+      <a href="fts.html">FTS</a>
+      <a href="indexer.html">Indexer functions</a>
+      <a href="activity.html" aria-current="page">Activity</a>
+      <a href="journeys.html">Data journeys</a>
+      <a href="extending.html">Upgrade and reuse</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <h1>Activity tracking</h1>
+    <p class="lede">This module answers one question: which window is in front, and when did that change? It does not know which file inside that window is open, except when the OS puts a path on the process itself.</p>
+
+    <h2>The struct</h2>
+    <div class="fn">
+      <h3>ActivityEvent</h3>
+      <p>Fields: <code>started_at</code>, <code>ended_at</code>, <code>application</code>, <code>window_title</code>, <code>path</code>, <code>event_type</code>, and <code>process_id: Option&lt;u64&gt;</code>.</p>
+      <p><code>#[serde(skip_serializing_if = "Option::is_none")]</code> on <code>process_id</code> means: if it is <code>None</code>, omit the key from JSON. <code>recent_activity</code> always sets <code>process_id: None</code> because the column does not exist, so history loaded from SQLite has no process id. Live events from the tracker include <code>process_id</code> because <code>get_active_window</code> sets <code>Some(win.process_id)</code>.</p>
+      <p>The struct is the mailbox between three places: the OS reader, the SQL writer, and React. The same shape is inserted and emitted.</p>
+    </div>
+
+    <h2>Functions</h2>
+    <div class="fn">
+      <h3>get_active_window() -&gt; Result&lt;ActivityEvent, String&gt;</h3>
+      <p>Calls <code>active_win_pos_rs::get_active_window</code>, imported under the alias <code>os_get_active_window</code> so it does not clash with this function’s name. On failure, the error from the crate is discarded and replaced with one sentence: could not read the foreground window. On success it builds an event:</p>
+      <ul>
+        <li><code>started_at</code> = now, local, RFC3339. The tracker overwrites this later with a fresh timestamp at the moment of the change. The value from this function is not the one that gets stored if the tracker accepts the event.</li>
+        <li><code>ended_at</code> = empty string. The column meaning “still focused” is an empty ended_at.</li>
+        <li><code>application</code> = <code>win.app_name</code>.</li>
+        <li><code>window_title</code> = <code>win.title</code>.</li>
+        <li><code>path</code> = the process path, lossy-converted to a String.</li>
+        <li><code>event_type</code> = the literal <code>"active_window"</code>.</li>
+        <li><code>process_id</code> = <code>Some(win.process_id)</code>.</li>
+      </ul>
+      <p>This function does not touch SQLite. The comment in the source says so, and the code matches the comment.</p>
+    </div>
+    <div class="fn">
+      <h3>insert_activity_event(conn, event)</h3>
+      <p>One INSERT of the six columns. <code>process_id</code> is not in the INSERT list. Does not talk to Windows. Returns rusqlite’s result. The tracker ignores that result with <code>let _ =</code>.</p>
+    </div>
+    <div class="fn">
+      <h3>close_open_events(conn, ended_at)</h3>
+      <p>UPDATE every row where <code>ended_at</code> is SQL NULL or an empty string, setting <code>ended_at</code> to the timestamp passed in. This closes all open spells, not a single previous row. If a crash left several open rows, the next successful focus change closes all of them at once with the same end time.</p>
+    </div>
+    <div class="fn">
+      <h3>recent_activity(conn, limit)</h3>
+      <p>SELECT the six columns, newest id first, limited. Builds events with <code>process_id: None</code>. Empty ended_at from SQL becomes an empty string via <code>unwrap_or_default</code> on <code>Option&lt;String&gt;</code>. Called with limit 12 from <code>get_recent_activity</code>.</p>
+    </div>
+    <div class="fn">
+      <h3>start_tracker(app, db)</h3>
+      <p>Called once from <code>setup</code>. Captures Atlas’s own PID with <code>std::process::id()</code> as <code>u64</code>. Spawns a thread and returns immediately. The thread:</p>
+      <ol>
+        <li>Keeps <code>last_fingerprint: Option&lt;(application, title, path)&gt;</code>, starting at <code>None</code>.</li>
+        <li>Loops forever.</li>
+        <li>Sleeps 750 milliseconds. The first sample is therefore at least 750 ms after startup.</li>
+        <li>Calls <code>get_active_window</code>. On error, <code>continue</code>. No row is written. The UI is not told.</li>
+        <li>If <code>process_id</code> equals Atlas’s PID, <code>continue</code>. Focusing Atlas does not overwrite the “active window” card and does not insert a row. The last external window stays on screen. That is why the card does not say “files” while you click around the dashboard.</li>
+        <li>Build a fingerprint tuple of application, title, and path. If it equals the last one, <code>continue</code>. Sitting in the same window does not insert a new row every 750 ms.</li>
+        <li>Take a new timestamp. Clone the event, set <code>started_at</code> to that timestamp.</li>
+        <li>Lock the shared mutex. On success, close open events, then insert. On lock failure, skip the write. The emit below still happens.</li>
+        <li>Emit <code>activity-changed</code> with the event. Ignore emit errors.</li>
+        <li>Store the fingerprint.</li>
+      </ol>
+      <p>There is no shutdown signal. The thread dies when the process dies. A row that was open at exit keeps an empty <code>ended_at</code> until the next launch’s first focus change closes it.</p>
+    </div>
+
+    <h2>What the dashboard does with this</h2>
+    <p>At startup, <code>get_recent_activity</code> fills <code>history</code> and, if <code>activity</code> is still null, sets it to the newest row. After that, each <code>activity-changed</code> event replaces <code>activity</code> and prepends to <code>history</code>, keeping 20 items in React memory. The database is not limited to 20. The next launch loads 12 from SQL, which can be an older set than the 20 you were looking at, because the in-memory list and the SQL list are trimmed differently.</p>
+    <p>The focus card shows application, title, start time, and path. It does not show <code>event_type</code> or <code>ended_at</code>.</p>
+
+    <h2>What this is not</h2>
+    <ul>
+      <li>It is not file indexing. A Word window titled “report.docx” may put that name in <code>window_title</code>, but Atlas does not parse the title into a document path and does not add it to <code>documents</code>.</li>
+      <li>It does not feed FTS. Activity rows are never searched by Spotlight.</li>
+      <li>It shares the mutex with <code>list_documents</code> and <code>get_recent_activity</code>. A long lock holder would delay the tracker’s write. The tracker’s own critical section is two short SQL statements. Search and preview do not use this mutex, so typing does not wait on this loop.</li>
+    </ul>
+
+    <footer class="page-foot"><a href="journeys.html">Next: full data journeys</a></footer>
+  </main>
+</body>
+</html>

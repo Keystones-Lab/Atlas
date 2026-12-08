@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Atlas guide — upgrade and reuse</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <p class="brand">Atlas guide <span>upgrade and reuse</span></p>
+    <nav class="pages">
+      <a href="index.html">Start</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="ipc.html">Invoke and events</a>
+      <a href="frontend.html">UI and interfaces</a>
+      <a href="rust-shell.html">Rust shell</a>
+      <a href="database.html">SQLite</a>
+      <a href="fts.html">FTS</a>
+      <a href="indexer.html">Indexer functions</a>
+      <a href="activity.html">Activity</a>
+      <a href="journeys.html">Data journeys</a>
+      <a href="extending.html" aria-current="page">Upgrade and reuse</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <h1>Upgrade this app, or call it from another project</h1>
+    <p class="lede">The design is already split so another project can reuse the Rust modules without taking the React UI. This page is the contract for that, and the gaps that will matter when you grow it.</p>
+
+    <h2>What is safe to reuse as a library</h2>
+    <p>These do not know about windows or React:</p>
+    <ul>
+      <li><code>database::open_connection</code>, <code>migrate</code>, <code>init</code>, <code>DB_PATH</code></li>
+      <li><code>indexer::default_index_roots</code>, <code>list_text_files</code>, <code>extract_chunks</code>, <code>read_document_text</code>, <code>index_folder</code>, <code>index_machine</code>, <code>index_machine_with_progress</code>, <code>upsert_document</code>, <code>list_documents</code>, <code>search</code>, <code>file_preview</code>, <code>open_document</code></li>
+      <li><code>activity::get_active_window</code>, <code>insert_activity_event</code>, <code>close_open_events</code>, <code>recent_activity</code></li>
+    </ul>
+    <p><code>start_tracker</code> needs a Tauri <code>AppHandle</code> because it emits events. If another host has no Tauri window, call <code>get_active_window</code> and the SQL functions yourself on a timer.</p>
+    <p><code>lib.rs</code> is the Tauri adapter. Another Tauri app can copy the command functions and the <code>manage</code> / <code>invoke_handler</code> setup. A non-Tauri host (a CLI, a different desktop toolkit, a small HTTP server) should call the modules and skip <code>lib.rs</code>.</p>
+
+    <h2>Calling search from another Rust program</h2>
+    <p>The minimum sequence, matching what <code>search_files</code> does:</p>
+    <pre>let conn = database::open_connection(database::DB_PATH)?;
+database::migrate(&amp;conn)?;
+let hits = indexer::search(&amp;conn, "bit manipulation", 40)?;</pre>
+    <p><code>migrate</code> is required once per file so <code>chunks_fts</code> exists. <code>search</code> on a missing table returns a rusqlite error. The hits are plain structs. You print them, or you serialize them with serde if you add that dependency. They already derive <code>Serialize</code>.</p>
+    <p>Indexing from that same program:</p>
+    <pre>let report = indexer::index_machine(&amp;conn)?;</pre>
+    <p>Or pass a closure if you want progress. The closure is called on the same thread as the scan. In Tauri that is a background thread. In a CLI it can be the main thread, and the closure can print.</p>
+    <p>You must keep the <code>rusqlite</code> <code>bundled</code> feature, plus <code>pdf-extract</code>, <code>zip</code>, and <code>chrono</code>, or those extractors will not compile. Activity needs <code>active-win-pos-rs</code>. System meters need <code>sysinfo</code> and live in <code>lib.rs</code>, not in a clean module. If you want meters without Tauri, move <code>get_system_info</code> and <code>get_processes_info</code> into their own file. Today they are private command functions inside <code>lib.rs</code>.</p>
+
+    <h2>Calling it from another Tauri UI</h2>
+    <p>Keep the command names stable if you want the existing React to work. The names are the strings in <code>invoke("...")</code>.</p>
+    <p>Argument rules, repeated because they cause the most wiring bugs:</p>
+    <ul>
+      <li>JavaScript object keys for arguments are camelCase: <code>pageNumber</code>, <code>lineStart</code>, <code>lineEnd</code>, <code>slideNumber</code>.</li>
+      <li>JSON keys on the way back are the Rust field names: <code>page_number</code>, <code>file_type</code>, <code>line_start</code>.</li>
+      <li>Register every command in <code>generate_handler!</code>.</li>
+      <li>If the command uses <code>State</code>, that type must have been <code>manage</code>d before the command runs. The type has to match exactly. <code>Arc&lt;Mutex&lt;Connection&gt;&gt;</code> is not the same state entry as <code>Mutex&lt;Connection&gt;</code>.</li>
+    </ul>
+    <p>Events another UI can subscribe to, with no changes: <code>activity-changed</code>, <code>index-progress</code>, <code>index-done</code>, <code>spotlight-shown</code> (spotlight window only).</p>
+    <p>Two windows are optional. A single-window app can ignore spotlight and still call <code>search_files</code> and <code>index_files</code>. If you drop the spotlight window, remove the shortcut handler’s assumption that a window labeled <code>spotlight</code> exists, or <code>get_webview_window</code> will simply find nothing and the shortcut will do nothing. That failure is silent because the code uses <code>if let Some(win)</code>.</p>
+
+    <h2>If you only want the database file</h2>
+    <p>Another tool can open <code>database/atlas.db</code> with any SQLite client while Atlas is closed. With Atlas open, WAL still allows readers. The useful tables are <code>documents</code>, <code>chunks</code>, and <code>activity_events</code>. Query <code>chunks_fts</code> with <code>MATCH</code>, not with <code>LIKE</code> on <code>content</code>, if you want the index. Example you can paste into the <code>sqlite3</code> shell:</p>
+    <pre>SELECT path, snippet(chunks_fts, 0, '[', ']', '…', 12)
+FROM chunks_fts
+WHERE chunks_fts MATCH 'manipulation'
+LIMIT 10;</pre>
+    <p>Do not INSERT into the shadow tables FTS5 creates. Insert into <code>chunks_fts</code> the way <code>insert_chunk</code> does, or let Atlas do it.</p>
+
+    <h2>Gaps that matter before you trust this with more data</h2>
+    <p>These are behaviors of the current code, not hypotheticals. Changing them is the upgrade path.</p>
+
+    <div class="fn">
+      <h3>The database path is relative</h3>
+      <p><code>DB_PATH</code> is <code>"database/atlas.db"</code>. A dev run from the project folder and a double-clicked <code>.exe</code> can create two different files. For a real install, resolve a path with Tauri’s app data directory API inside <code>setup</code>, pass that path into <code>open_connection</code>, and use the same path in the index thread and in <code>search_files</code> / <code>preview_file</code>. Today those call sites each mention <code>DB_PATH</code>. Change the constant or replace every call. Missing one call means search reads a different file than the indexer writes.</p>
+    </div>
+    <div class="fn">
+      <h3>FTS version bumps do not refill the index</h3>
+      <p><code>migrate</code> drops <code>chunks_fts</code> when the version is not 3, then writes version 3. <code>chunks</code> still has the text. The next Update index skips files whose <code>v2:size:mtime</code> hash matches, so it will not re-insert FTS rows. If you change the FTS schema, also change the <code>v2</code> prefix in <code>path_to_document</code>, or add a rebuild that inserts into <code>chunks_fts</code> from <code>chunks</code> without re-reading PDFs. A rebuild from <code>chunks</code> is the cheaper one. The text is already there.</p>
+    </div>
+    <div class="fn">
+      <h3>Deleted files stay in the catalog</h3>
+      <p>The walker never removes a <code>documents</code> row. Search can return a path that no longer exists. <code>open_path</code> will then fail at the OS. A cleanup pass would be: collect the set of seen paths during a scan, then delete documents (and their chunks and FTS rows) whose path is under a root but not in the set. Do not delete a path just because it was skipped as unchanged. Unchanged files are not in the “extracted this run” set; they are in the “seen” set. Use the seen set.</p>
+    </div>
+    <div class="fn">
+      <h3>Hash is size plus mtime</h3>
+      <p>It is fast and it misses a content change that preserves size and timestamp. If you need correctness, hash the bytes, or hash the bytes only when size or mtime changed (the current check) and also keep a content hash for the rare case. Bumping the prefix remains the “reindex everything” switch.</p>
+    </div>
+    <div class="fn">
+      <h3>No transaction around a file’s chunks</h3>
+      <p><code>clear_document_chunks</code> plus the inserts are separate auto-commits. Wrap them in <code>conn.execute_batch("BEGIN")</code> / <code>COMMIT</code>, or rusqlite’s <code>unchecked_transaction</code>, so a crash cannot leave a document with half its chunks and a mismatched FTS table. Search and preview assume the two tables agree.</p>
+    </div>
+    <div class="fn">
+      <h3>Search is not relevance-ordered</h3>
+      <p>Add <code>ORDER BY rank</code> (or <code>bm25(chunks_fts)</code>) to the FTS select when you want better hits first. The filename <code>LIKE</code> results are intentionally after content hits. Keep that append order if content should stay primary.</p>
+    </div>
+    <div class="fn">
+      <h3>Preview only loads 12 chunks</h3>
+      <p><code>load_preview_chunks</code> uses <code>LIMIT 12</code> ordered by chunk id, which is file order, not “the chunk that matched.” A hit on a late page still passes <code>page_number</code>, and <code>file_preview</code> looks for that page inside the 12 rows. If the matching page was chunk 30, it is not in the 12, and the code falls back to the first chunk. Fix: query <code>WHERE d.path = ?1 AND (c.page_number = ?2 OR ?2 IS NULL)</code> or fetch the specific page/slide/line from SQL instead of filtering a short list in Rust.</p>
+    </div>
+    <div class="fn">
+      <h3>Foreign keys are declared and not enabled</h3>
+      <p>Add <code>conn.pragma_update(None, "foreign_keys", "ON")</code> in <code>open_connection</code> if you want <code>chunks.document_id</code> enforced. Do it on every connection, including the short-lived search ones, because SQLite applies that pragma per connection.</p>
+    </div>
+    <div class="fn">
+      <h3>Activity rows grow without a cap</h3>
+      <p>The UI shows 12 or 20. The table keeps every focus change. A periodic <code>DELETE FROM activity_events WHERE id NOT IN (SELECT id FROM activity_events ORDER BY id DESC LIMIT 500)</code> would cap it. <code>process_id</code> is used and then thrown away. Add a column if you want it later. That is a real migration: <code>ALTER TABLE</code>, not <code>CREATE TABLE IF NOT EXISTS</code>, because the table already exists on your machine.</p>
+    </div>
+    <div class="fn">
+      <h3>Skipped folders include Projects and Programs</h3>
+      <p>Documents that live in <code>Desktop\Projects</code> are invisible to the indexer. The list is <code>SKIP_TOOLING_DIRS</code>. Removing a name makes the next scan enter that folder. It does not delete anything.</p>
+    </div>
+    <div class="fn">
+      <h3>Search opens a connection per keystroke</h3>
+      <p>That was chosen so Spotlight does not wait on the activity mutex. It is correct and a bit wasteful. A second managed <code>Mutex&lt;Connection&gt;</code> used only by search and preview would avoid open/close on every query while keeping the activity lock separate. WAL already allows it either way.</p>
+    </div>
+    <div class="fn">
+      <h3>Commands that block on CPU sampling</h3>
+      <p><code>get_system_info</code> and <code>get_processes_info</code> sleep inside the command. The UI calls both every 2 seconds. If the Tauri command pool is busy with those sleeps, other commands wait. Moving the sampler to a thread that caches the latest <code>SystemInfo</code> would make invoke instant. Not required for correctness.</p>
+    </div>
+    <div class="fn">
+      <h3>Interfaces are copied</h3>
+      <p><code>SearchHit</code> is declared in both React files. A shared <code>src/types.ts</code> would keep Spotlight and the dashboard from drifting. Rust remains the source of truth for the JSON. The TypeScript file only describes it.</p>
+    </div>
+    <div class="fn">
+      <h3>debug_list_files and the commented Spotlight button</h3>
+      <p>The command works and has no button. The header Spotlight button is commented out in <code>App.tsx</code>. Ctrl+K still works when the dashboard is focused. The global shortcut works when registration succeeded. If you are testing “why Spotlight does not open,” check the terminal for <code>Spotlight shortcut skipped</code> lines from <code>setup</code>.</p>
+    </div>
+
+    <h2>A sensible order if you improve it</h2>
+    <ol>
+      <li>Move <code>DB_PATH</code> to the app data directory, and use that one path everywhere a connection is opened.</li>
+      <li>Wrap chunk delete plus inserts in a transaction.</li>
+      <li>Fix preview to load the matching page or line, not the first 12 chunks only.</li>
+      <li>Add <code>ORDER BY rank</code> on the FTS query.</li>
+      <li>Rebuild FTS from <code>chunks</code> when the schema version changes, and remove documents that the walker no longer sees.</li>
+      <li>Only then add new file types. A new type means: an extension in <code>INDEXABLE_EXTENSIONS</code>, a branch in <code>extract_chunks</code>, and a decision about whether the location is a page, a slide, or line ranges. The rest of the pipeline (upsert, clear, insert into both tables, search, preview) does not need to know the file format.</li>
+    </ol>
+
+    <h2>A new file type, as a checklist</h2>
+    <p>Suppose you add <code>.xlsx</code> later. The pipeline expects <code>extract_chunks</code> to return <code>Vec&lt;TextChunk&gt;</code>. You do not touch FTS creation. You do not touch <code>search</code>.</p>
+    <ol>
+      <li>Add <code>"xlsx"</code> to <code>INDEXABLE_EXTENSIONS</code> so the walker keeps the file.</li>
+      <li>Add <code>"xlsx" =&gt; extract_xlsx_chunks(path)</code> in <code>extract_chunks</code>.</li>
+      <li>Inside the extractor, set <code>content</code> to the cell text you want searched. Set <code>page_number</code> or <code>slide_number</code> or line fields if you want the location label to be meaningful. <code>hit_location</code> already knows how to label those fields.</li>
+      <li>Bump the hash prefix if old files of other types must be re-read. For a brand new extension, no existing row has that extension, so a bump is unnecessary.</li>
+      <li>Click Update index. <code>insert_chunk</code> will fill <code>chunks</code> and <code>chunks_fts</code>.</li>
+    </ol>
+    <p>That is the seam the current code was built around. Extraction is the only format-specific step. Storage, FTS, search, and the UI already speak in chunks and hits.</p>
+
+    <footer class="page-foot">Start page: <a href="index.html">index.html</a>. Open this folder in a browser. The guide is static files. It is not served by Atlas.</footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Atlas guide — start here</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <p class="brand">Atlas guide <span>how this repo actually works</span></p>
+    <nav class="pages">
+      <a href="index.html" aria-current="page">Start</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="ipc.html">Invoke and events</a>
+      <a href="frontend.html">UI and interfaces</a>
+      <a href="rust-shell.html">Rust shell</a>
+      <a href="database.html">SQLite</a>
+      <a href="fts.html">FTS</a>
+      <a href="indexer.html">Indexer functions</a>
+      <a href="activity.html">Activity</a>
+      <a href="journeys.html">Data journeys</a>
+      <a href="extending.html">Upgrade and reuse</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <h1>Atlas, explained from the first line</h1>
+    <p class="lede">This guide is a map of the code that is actually in this repository. It follows every function, every SQLite table, every <code>invoke</code>, and every window, in plain language. Open this folder in a browser and use the links across the top.</p>
+
+    <div class="card">
+      <strong>How to read it.</strong>
+      Start on this page so the pieces have names. Then read <a href="architecture.html">Architecture</a> and <a href="journeys.html">Data journeys</a> if you want the story. Use <a href="indexer.html">Indexer functions</a>, <a href="fts.html">FTS</a>, and <a href="frontend.html">UI and interfaces</a> when you need a single function or a single TypeScript shape. Use <a href="extending.html">Upgrade and reuse</a> when you want to change it or call it from another project.
+    </div>
+
+    <h2>What Atlas is</h2>
+    <p>Atlas is a desktop app built with <strong>Tauri 2</strong>. The window you see is a web page (React + TypeScript). The work that touches the computer is Rust.</p>
+    <p>The product name in <code>package.json</code> and <code>Cargo.toml</code> is <code>files</code>. The window title is <strong>Atlas</strong>. The Rust library the executable calls is <code>files_lib</code>.</p>
+    <p>Four jobs are wired up today:</p>
+    <ol>
+      <li><strong>Observe</strong> — CPU, memory, disk C:, and the top processes.</li>
+      <li><strong>Remember</strong> — which window is in front, written into SQLite, plus a catalog of files you chose to index.</li>
+      <li><strong>Find</strong> — search inside those files using SQLite FTS5, and also match filenames.</li>
+      <li><strong>Navigate</strong> — open a hit in the operating system, and for PDFs try to jump to a page.</li>
+    </ol>
+    <p>There are two windows that share one React bundle. The window label decides which component mounts. That decision lives in <code>src/main.tsx</code>.</p>
+
+    <h2>The files that matter</h2>
+    <table>
+      <thead>
+        <tr><th>File</th><th>What it owns</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>index.html</code></td><td>The empty page. It has one <code>&lt;div id="root"&gt;</code> and loads <code>/src/main.tsx</code>.</td></tr>
+        <tr><td><code>src/main.tsx</code></td><td>Reads the Tauri window label. <code>spotlight</code> mounts Spotlight. Anything else mounts the dashboard.</td></tr>
+        <tr><td><code>src/App.tsx</code></td><td>The main dashboard: meters, activity, index button, Find / Processes / Library tabs.</td></tr>
+        <tr><td><code>src/SpotlightWindow.tsx</code></td><td>The overlay search window: query, results, preview, keyboard.</td></tr>
+        <tr><td><code>src/App.css</code></td><td>All visual layout for both windows.</td></tr>
+        <tr><td><code>vite.config.ts</code></td><td>Dev server on port <code>1420</code>. Ignores <code>src-tauri</code> so Rust rebuilds do not restart Vite.</td></tr>
+        <tr><td><code>src-tauri/tauri.conf.json</code></td><td>Two windows: <code>main</code> and <code>spotlight</code>. Dev URL <code>http://localhost:1420</code>.</td></tr>
+        <tr><td><code>src-tauri/capabilities/default.json</code></td><td>Which windows may show, hide, focus, register shortcuts, and open files.</td></tr>
+        <tr><td><code>src-tauri/src/main.rs</code></td><td>The executable entry. It only calls <code>files_lib::run()</code>.</td></tr>
+        <tr><td><code>src-tauri/src/lib.rs</code></td><td>App startup, shared state, and every command React can call.</td></tr>
+        <tr><td><code>src-tauri/src/database.rs</code></td><td>Open SQLite, turn on WAL, create tables, create the FTS table.</td></tr>
+        <tr><td><code>src-tauri/src/indexer.rs</code></td><td>Walk folders, extract text, write chunks, search, preview, open PDFs.</td></tr>
+        <tr><td><code>src-tauri/src/activity.rs</code></td><td>Poll the foreground window and write <code>activity_events</code>.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>The one sentence that holds the design</h2>
+    <p>React never opens SQLite, never reads PDFs, and never asks Windows which window is focused. It calls a named Rust function with <code>invoke</code>, or it listens for an event Rust emits. Rust talks to the disk, the OS, and the database, then returns JSON.</p>
+
+    <h2>What is working</h2>
+    <table>
+      <thead>
+        <tr><th>Piece</th><th>Status in this code</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Database file <code>database/atlas.db</code> created at startup</td><td>Working. Path is relative to the process working directory.</td></tr>
+        <tr><td>Tables <code>documents</code>, <code>chunks</code>, <code>activity_events</code>, <code>schema_meta</code>, virtual table <code>chunks_fts</code></td><td>Created by <code>migrate</code>.</td></tr>
+        <tr><td>Live CPU / RAM / disk C: and top 15 processes</td><td>Polled from the dashboard every 2 seconds.</td></tr>
+        <tr><td>Foreground window tracking</td><td>Background thread every 750 ms. Skips Atlas itself. Writes SQLite and emits <code>activity-changed</code>.</td></tr>
+        <tr><td>Index button</td><td>Starts one background index. Skips unchanged files using a size + modified-time fingerprint.</td></tr>
+        <tr><td>Search in the Find tab and in Spotlight</td><td>FTS on chunk text, then filename <code>LIKE</code>.</td></tr>
+        <tr><td>Spotlight preview</td><td>Shows the snippet immediately, then replaces it with stored chunk text from SQLite.</td></tr>
+        <tr><td>Open a file</td><td>PDFs with a page try <code>start file.pdf#page=N</code>. Otherwise the Tauri opener plugin.</td></tr>
+        <tr><td>Global shortcut</td><td>Tries <code>Ctrl+Win+Space</code>, then <code>Ctrl+Shift+Space</code>, then <code>Alt+Space</code>. First one that registers wins.</td></tr>
+        <tr><td>Auto-index on launch</td><td>Intentionally off. Index runs only when you click the button.</td></tr>
+        <tr><td><code>debug_list_files</code></td><td>A Rust command exists. The UI never calls it.</td></tr>
+        <tr><td>Spotlight button in the header</td><td>The JSX is commented out. Ctrl+K and Ctrl+Shift+Space inside the dashboard still open it. The global shortcut also opens it.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Page map</h2>
+    <ol class="toc">
+      <li><a href="architecture.html">Architecture</a> — processes, windows, threads, and the three database connections.</li>
+      <li><a href="ipc.html">Invoke and events</a> — the exact bridge, camelCase versus snake_case, every command and every event.</li>
+      <li><a href="frontend.html">UI and interfaces</a> — every TypeScript interface and every function in <code>App.tsx</code> and <code>SpotlightWindow.tsx</code>.</li>
+      <li><a href="rust-shell.html">Rust shell</a> — <code>main.rs</code> and every function in <code>lib.rs</code>.</li>
+      <li><a href="database.html">SQLite</a> — how the file is opened, every column, every SQL statement, who writes and who reads.</li>
+      <li><a href="fts.html">FTS</a> — what the virtual table is, tokenization, <code>MATCH</code>, snippets, and why the text is stored twice.</li>
+      <li><a href="indexer.html">Indexer functions</a> — every function in <code>indexer.rs</code>, in call order.</li>
+      <li><a href="activity.html">Activity</a> — the poll loop and the activity table.</li>
+      <li><a href="journeys.html">Data journeys</a> — startup, a keystroke, an index click, a preview, an open, a focus change. Follow the bytes.</li>
+      <li><a href="extending.html">Upgrade and reuse</a> — how to call this from another project, and the gaps that will bite you if you grow it.</li>
+    </ol>
+
+    <h2>A picture of one search, before the details</h2>
+    <pre>You type "bit manipulation"
+        |
+        v
+React waits ~220–280 ms (debounce)
+        |
+        v
+invoke("search_files", { query: "bit manipulation" })
+        |
+        v
+Rust opens its own SQLite connection
+        |
+        v
+build_fts_query → "bit manipulation"
+        |
+        v
+SELECT ... FROM chunks_fts WHERE chunks_fts MATCH 'bit manipulation'
+        |
+        v
+Then SELECT name/path FROM documents WHERE name LIKE '%bit manipulation%'
+        |
+        v
+JSON array of SearchHit comes back
+        |
+        v
+React draws the list. Spotlight also calls preview_file
+        |
+        v
+preview_file reads already-saved rows from chunks
+        (it does not open the PDF again)</pre>
+
+    <p>That last line is the reason indexing exists. The slow work happens when you click Update index. Typing only asks the database.</p>
+
+    <footer class="page-foot">Written against the source in this repository. Function names are the stable labels. If you move code, search for the function name, not a line number.</footer>
+  </main>
+</body>
+</html>

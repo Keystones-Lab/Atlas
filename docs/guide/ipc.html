@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Atlas guide — invoke and events</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <p class="brand">Atlas guide <span>invoke and events</span></p>
+    <nav class="pages">
+      <a href="index.html">Start</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="ipc.html" aria-current="page">Invoke and events</a>
+      <a href="frontend.html">UI and interfaces</a>
+      <a href="rust-shell.html">Rust shell</a>
+      <a href="database.html">SQLite</a>
+      <a href="fts.html">FTS</a>
+      <a href="indexer.html">Indexer functions</a>
+      <a href="activity.html">Activity</a>
+      <a href="journeys.html">Data journeys</a>
+      <a href="extending.html">Upgrade and reuse</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <h1>Invoke and events</h1>
+    <p class="lede">This is the contract between TypeScript and Rust. If a button does nothing, the bug is almost always a name in this table, a missing handler registration, or camelCase on the way in versus snake_case on the way out.</p>
+
+    <h2>What <code>invoke</code> is</h2>
+    <p>Imported in both React files as:</p>
+    <pre>import { invoke } from "@tauri-apps/api/core";</pre>
+    <p>A call looks like:</p>
+    <pre>const rows = await invoke&lt;SearchHit[]&gt;("search_files", { query: trimmed });</pre>
+    <p>Read that in three parts.</p>
+    <ol>
+      <li><code>"search_files"</code> is a string. It must match the Rust function name exactly. Tauri does not look at TypeScript types to find the function. The string is the lookup key.</li>
+      <li>The second argument is a plain object. Tauri serializes it to JSON and hands it to the Rust command.</li>
+      <li><code>invoke&lt;SearchHit[]&gt;</code> is a TypeScript hint only. It does not check the JSON at runtime. If Rust returns a different shape, React will still accept it and then crash when it reads a missing field. The interface must match what <code>Serialize</code> actually emits.</li>
+    </ol>
+    <p><code>await</code> means the JavaScript function pauses until Rust finishes and the JSON comes back, or until Rust returns an error. An error becomes a rejected promise. The UI catches it with <code>try/catch</code> and usually <code>console.error</code>.</p>
+    <p>Registration happens once, in <code>lib.rs</code>:</p>
+    <pre>.invoke_handler(tauri::generate_handler![
+    get_system_info,
+    get_processes_info,
+    get_recent_activity,
+    get_index_roots,
+    debug_list_files,
+    index_files,
+    list_documents,
+    search_files,
+    preview_file,
+    open_path,
+    open_spotlight_window,
+    hide_spotlight
+])</pre>
+    <p>If you add a <code>#[tauri::command]</code> and forget this list, <code>invoke</code> fails with a command-not-found error. The attribute alone is not enough.</p>
+
+    <h2>Arguments: camelCase in, snake_case out</h2>
+    <p>Tauri’s command macro deserializes the incoming JSON object with <code>rename_all = "camelCase"</code>. A Rust parameter named <code>page_number</code> is filled from the JavaScript key <code>pageNumber</code>.</p>
+    <p>The return trip is different. Structs in this repo use <code>#[derive(Serialize)]</code> with no rename. Serde’s default is the Rust field name. So the JSON that comes back uses <code>page_number</code>, <code>file_type</code>, <code>cpu_percent</code>, <code>line_start</code>.</p>
+    <p>That is why the TypeScript interfaces use snake_case, while the objects you <em>pass in</em> use camelCase. Both are correct. Mixing them up is a silent bug: Rust receives <code>null</code> for the argument, or React reads <code>undefined</code> for the field.</p>
+    <div class="card">
+      <p><strong>Example that is in the code today.</strong></p>
+      <p>TypeScript sends:</p>
+      <pre>{ path: hit.path, pageNumber: hit.page_number }</pre>
+      <p>Rust receives parameters <code>path: String</code> and <code>page_number: Option&lt;i64&gt;</code>.</p>
+      <p>Rust returns a <code>SearchHit</code> whose JSON contains <code>"page_number": 3</code>, not <code>"pageNumber"</code>.</p>
+    </div>
+    <p>Special parameters are injected by Tauri and are not sent from JavaScript:</p>
+    <ul>
+      <li><code>State&lt;'_, Arc&lt;Mutex&lt;Connection&gt;&gt;&gt;</code> — the database registered with <code>app.manage</code>.</li>
+      <li><code>State&lt;'_, Arc&lt;IndexingFlag&gt;&gt;</code> — the index lock flag.</li>
+      <li><code>tauri::AppHandle</code> — a handle used to emit events, show windows, or call the opener plugin.</li>
+    </ul>
+
+    <h2>What <code>listen</code> is</h2>
+    <pre>import { listen } from "@tauri-apps/api/event";</pre>
+    <p>Events go the other way, and they are not tied to one <code>invoke</code>. Rust does:</p>
+    <pre>app.emit("index-progress", progress);</pre>
+    <p>Any webview that called <code>listen("index-progress", callback)</code> gets <code>event.payload</code>. The payload is the same serde JSON as a command return value, so field names are snake_case.</p>
+    <p><code>listen</code> returns a promise of an unsubscribe function. The dashboard’s <code>useEffect</code> cleanup calls that function so a hot reload or an unmount does not stack listeners.</p>
+    <p>The spotlight window also emits to itself from Rust: <code>show_spotlight_only</code> emits <code>spotlight-shown</code> on that window only, with an empty payload <code>()</code>. The React listener uses that to focus the input after the window is shown.</p>
+
+    <h2>Every command</h2>
+    <table>
+      <thead>
+        <tr><th>invoke name</th><th>JS arguments</th><th>Rust returns</th><th>Who calls it</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>get_system_info</code></td>
+          <td>none</td>
+          <td><code>SystemInfo</code></td>
+          <td><code>App.refreshMetrics</code> on load and every 2 seconds</td>
+        </tr>
+        <tr>
+          <td><code>get_processes_info</code></td>
+          <td>none</td>
+          <td><code>ProcessInfo[]</code>, max 15, highest CPU first</td>
+          <td>same timer as system info, in <code>Promise.all</code></td>
+        </tr>
+        <tr>
+          <td><code>get_recent_activity</code></td>
+          <td>none (Rust locks the managed DB itself)</td>
+          <td><code>ActivityEvent[]</code>, 12 newest rows</td>
+          <td><code>App.loadHistory</code> once at startup</td>
+        </tr>
+        <tr>
+          <td><code>get_index_roots</code></td>
+          <td>none</td>
+          <td><code>string[]</code> of folder paths</td>
+          <td><code>App.loadRoots</code> at startup</td>
+        </tr>
+        <tr>
+          <td><code>debug_list_files</code></td>
+          <td>none</td>
+          <td>up to 200 file paths, also printed to the terminal</td>
+          <td>nobody in the UI</td>
+        </tr>
+        <tr>
+          <td><code>index_files</code></td>
+          <td>none from JS. Rust injects <code>AppHandle</code> and the flag.</td>
+          <td><code>null</code> on success (Rust <code>Ok(())</code>). Error string if an index is already running.</td>
+          <td><code>App.handleIndex</code></td>
+        </tr>
+        <tr>
+          <td><code>list_documents</code></td>
+          <td>none</td>
+          <td><code>DocumentRow[]</code>, up to 400, newest <code>indexed_at</code> first</td>
+          <td><code>App.loadDocuments</code> at startup and after <code>index-done</code></td>
+        </tr>
+        <tr>
+          <td><code>search_files</code></td>
+          <td><code>{ query: string }</code></td>
+          <td><code>SearchHit[]</code>, up to 40</td>
+          <td>Find tab (280 ms debounce) and Spotlight (220 ms debounce)</td>
+        </tr>
+        <tr>
+          <td><code>preview_file</code></td>
+          <td><code>{ path, lineStart, lineEnd, pageNumber, slideNumber, query }</code></td>
+          <td><code>FilePreview</code></td>
+          <td>Spotlight only, after the active hit changes</td>
+        </tr>
+        <tr>
+          <td><code>open_path</code></td>
+          <td><code>{ path, pageNumber }</code></td>
+          <td>nothing on success</td>
+          <td>Find-tab click, Library row click, Spotlight Enter / click / Open button</td>
+        </tr>
+        <tr>
+          <td><code>open_spotlight_window</code></td>
+          <td>none</td>
+          <td>nothing</td>
+          <td>Ctrl+K or Ctrl+Shift+Space while the dashboard webview has focus. Header button is commented out.</td>
+        </tr>
+        <tr>
+          <td><code>hide_spotlight</code></td>
+          <td>none</td>
+          <td>nothing</td>
+          <td>Spotlight Escape, backdrop click, and after a successful open</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Every event</h2>
+    <table>
+      <thead>
+        <tr><th>Event name</th><th>Payload</th><th>Emitted by</th><th>Listened by</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>activity-changed</code></td>
+          <td><code>ActivityEvent</code>. <code>process_id</code> is included only when it is <code>Some</code>, because of <code>skip_serializing_if</code>. The UI interface does not declare <code>process_id</code>, so it ignores that extra field.</td>
+          <td>activity thread, only when the foreground app/title/path changed, and only for windows that are not Atlas itself</td>
+          <td><code>App</code>. Sets the focus card and prepends history, capped at 20 items in memory.</td>
+        </tr>
+        <tr>
+          <td><code>index-progress</code></td>
+          <td><code>{ indexed, skipped, scanned, current_path }</code></td>
+          <td>index thread, about every 3 newly indexed files, and every 25 skipped files</td>
+          <td><code>App</code>. Sets <code>indexing</code> true and writes the status line.</td>
+        </tr>
+        <tr>
+          <td><code>index-done</code></td>
+          <td><code>{ ok, indexed, skipped, scanned, roots, error }</code></td>
+          <td>index thread, once, success or failure</td>
+          <td><code>App</code>. Clears the spinner, reloads the document list on success.</td>
+        </tr>
+        <tr>
+          <td><code>spotlight-shown</code></td>
+          <td>empty</td>
+          <td><code>show_spotlight_only</code>, on the spotlight window only</td>
+          <td><code>SpotlightWindow</code>. Focuses the search input.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Errors</h2>
+    <p>Commands that return <code>Result&lt;T, String&gt;</code> turn <code>Err("message")</code> into a rejected <code>invoke</code> promise. The string is the message. Examples that exist in the code:</p>
+    <ul>
+      <li><code>"Indexing is already running"</code> from <code>spawn_index</code>.</li>
+      <li>SQLite errors converted with <code>e.to_string()</code>.</li>
+      <li><code>"No indexable folders found"</code> if home exists but no candidate folder does and home itself is not a directory.</li>
+      <li>Opener plugin errors from <code>open_path</code>.</li>
+    </ul>
+    <p>Some failures are swallowed on purpose. The activity thread uses <code>let _ = insert_activity_event(...)</code>. A failed insert does not stop the loop and does not show in the UI. Index extraction failures are printed with <code>eprintln!</code> and the scan continues with the next file.</p>
+
+    <h2>Permissions around the bridge</h2>
+    <p><code>src-tauri/capabilities/default.json</code> grants both windows <code>core:default</code> (this includes calling your own commands), window show/hide/focus, the opener plugin, and global-shortcut register. Your custom command names are not listed one by one. Plugin permissions are. If a future feature uses a new plugin, the capability file has to allow it or the call fails even when the Rust code is correct.</p>
+    <p><code>tauri.conf.json</code> sets <code>"csp": null</code>. There is no Content Security Policy restricting what the webview may load. That is fine for a local app and is something to tighten if the UI ever loads remote pages.</p>
+
+    <h2>How to add a command later</h2>
+    <ol>
+      <li>Write a function in Rust. Put <code>#[tauri::command]</code> on it.</li>
+      <li>Add the function name to <code>generate_handler!</code>.</li>
+      <li>If it needs the database, either take <code>State&lt;'_, Arc&lt;Mutex&lt;Connection&gt;&gt;&gt;</code> and lock it, or call <code>open_connection</code>. Do not assume a connection appears by magic.</li>
+      <li>Return a struct that derives <code>Serialize</code>, or <code>Result&lt;ThatStruct, String&gt;</code>.</li>
+      <li>In TypeScript, <code>invoke&lt;YourInterface&gt;("the_function_name", { camelCaseArgs })</code>.</li>
+      <li>Make the interface fields match the Rust field names (snake_case), unless you add <code>#[serde(rename_all = "camelCase")]</code> on the struct. If you add that, change the interface to match. Do not mix the two styles on one struct.</li>
+    </ol>
+
+    <footer class="page-foot"><a href="frontend.html">Next: UI and interfaces</a></footer>
+  </main>
+</body>
+</html>

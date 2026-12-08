@@ -1,3 +1,4 @@
+use crate::embeddings;
 use chrono::{DateTime, Local};
 use rusqlite::{params, Connection, OptionalExtension, Result as SqlResult};
 use serde::Serialize;
@@ -41,10 +42,9 @@ const SKIP_TOOLING_DIRS: &[&str] = &[
 ];
 
 const INDEXABLE_EXTENSIONS: &[&str] = &[
-    "txt", "md", "markdown", "rs", "ts", "tsx", "js", "jsx", "py", "css", "html",
-    "htm", "json", "toml", "yaml", "yml", "csv", "log", "ini", "cfg", "conf",
-    "xml", "sql", "sh", "bat", "ps1", "c", "cpp", "h", "hpp", "java", "go",
-    "rb", "php", "r", "tex", "pdf", "docx", "pptx",
+    "txt", "md", "markdown", "rs", "ts", "tsx", "js", "jsx", "py", "css", "html", "htm", "json",
+    "toml", "yaml", "yml", "csv", "log", "ini", "cfg", "conf", "xml", "sql", "sh", "bat", "ps1",
+    "c", "cpp", "h", "hpp", "java", "go", "rb", "php", "r", "tex", "pdf", "docx", "pptx",
 ];
 
 #[derive(Debug, Serialize, Clone)]
@@ -69,6 +69,7 @@ pub struct TextChunk {
 
 #[derive(Debug, Serialize, Clone)]
 pub struct SearchHit {
+    pub chunk_id: Option<i64>,
     pub path: String,
     pub name: String,
     pub snippet: String,
@@ -97,6 +98,8 @@ pub struct FilePreview {
 
 #[derive(Debug, Serialize, Clone)]
 pub struct IndexReport {
+    pub failed: usize,
+    pub first_error: Option<String>,
     pub indexed: usize,
     pub skipped: usize,
     pub scanned: usize,
@@ -111,13 +114,23 @@ pub struct IndexProgress {
     pub current_path: String,
 }
 
+fn media_kind(ext: &str) -> Option<&'static str> {
+    match ext.to_ascii_lowercase().as_str() {
+        "jpg" | "jpeg" | "png" | "webp" | "bmp" => Some("image"),
+        "wav" | "flac" | "mp3" | "ogg" => Some("audio"),
+        "mp4" | "mov" | "webm" | "mkv" => Some("video"),
+        _ => None,
+    }
+}
+
 fn is_indexable_file(path: &Path) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
         .map(|ext| {
-            INDEXABLE_EXTENSIONS
-                .iter()
-                .any(|allowed| ext.eq_ignore_ascii_case(allowed))
+            media_kind(ext).is_some()
+                || INDEXABLE_EXTENSIONS
+                    .iter()
+                    .any(|allowed| ext.eq_ignore_ascii_case(allowed))
         })
         .unwrap_or(false)
 }
@@ -139,6 +152,9 @@ pub fn default_index_roots() -> Result<Vec<PathBuf>, String> {
         home.join("Documents"),
         home.join("Desktop"),
         home.join("Downloads"),
+        home.join("Pictures"),
+        home.join("Videos"),
+        home.join("Music"),
         home.join("OneDrive"),
         home.join("OneDrive - Personal"),
     ];
@@ -236,12 +252,12 @@ pub fn path_to_document(path: &str) -> Result<DocumentsType, String> {
         .unwrap_or("")
         .to_string();
     let modified = data.modified().map_err(|e| e.to_string())?;
-    let modified_secs = modified
+    let modified_nanos = modified
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
+        .map(|d| d.as_nanos())
         .unwrap_or(0);
     // Fast fingerprint: extractor version + size + mtime — bump version to force re-extract.
-    let hash = format!("v2:{}:{}", data.len(), modified_secs);
+    let hash = format!("gemma2-256-v1:{}:{}", data.len(), modified_nanos);
 
     Ok(DocumentsType {
         path: path.to_string(),
@@ -494,9 +510,7 @@ fn extract_docx_chunks(path: &str) -> Result<Vec<TextChunk>, String> {
             .and_then(|n| n.to_str())
             .unwrap_or(path);
         return Ok(vec![TextChunk {
-            content: format!(
-                "{name} (Word file appears image-only — open the file to view)"
-            ),
+            content: format!("{name} (Word file appears image-only — open the file to view)"),
             line_start: Some(1),
             line_end: Some(1),
             page_number: None,
@@ -550,9 +564,7 @@ fn extract_pptx_chunks(path: &str) -> Result<Vec<TextChunk>, String> {
             .and_then(|n| n.to_str())
             .unwrap_or(path);
         out.push(TextChunk {
-            content: format!(
-                "{name} (presentation has little extractable text — open to view)"
-            ),
+            content: format!("{name} (presentation has little extractable text — open to view)"),
             line_start: None,
             line_end: None,
             page_number: None,
@@ -581,25 +593,6 @@ pub fn extract_chunks(path: &str) -> Result<Vec<TextChunk>, String> {
     }
 }
 
-pub fn read_document_text(path: &str) -> Result<String, String> {
-    let chunks = extract_chunks(path)?;
-    Ok(chunks
-        .into_iter()
-        .map(|c| c.content)
-        .collect::<Vec<_>>()
-        .join("\n\n"))
-}
-
-pub fn index_folder(conn: &Connection, root: &str) -> Result<usize, String> {
-    let paths = list_text_files(root)?;
-    for path in &paths {
-        let doc = path_to_document(path)?;
-        let document_id = upsert_document(conn, &doc).map_err(|e| e.to_string())?;
-        index_document_content(conn, document_id, &doc).map_err(|e| e.to_string())?;
-    }
-    Ok(paths.len())
-}
-
 pub fn index_machine_with_progress<F>(
     conn: &Connection,
     mut on_progress: F,
@@ -608,6 +601,9 @@ where
     F: FnMut(IndexProgress),
 {
     let roots = default_index_roots()?;
+    let mut failed = 0;
+    let mut first_error = None;
+    let mut model_ready = false;
     let mut indexed = 0usize;
     let mut skipped = 0usize;
     let mut scanned = 0usize;
@@ -643,25 +639,22 @@ where
                 }
             }
 
-            let document_id = match upsert_document(conn, &doc) {
-                Ok(id) => id,
-                Err(e) => {
-                    eprintln!("upsert failed {}: {e}", doc.path);
-                    continue;
+            if !model_ready {
+                on_progress(IndexProgress {
+                    indexed,
+                    skipped,
+                    scanned,
+                    current_path: "Loading EmbeddingGemma 2".into(),
+                });
+                embeddings::ensure_ready()?;
+                model_ready = true;
+            }
+            match index_document_content(conn, &doc) {
+                Ok(()) => indexed += 1,
+                Err(error) => {
+                    failed += 1;
+                    first_error.get_or_insert_with(|| format!("{}: {error}", doc.name));
                 }
-            };
-            match index_document_content(conn, document_id, &doc) {
-                Ok(chunk_count) => {
-                    let is_doc = matches!(
-                        doc.file_type.to_ascii_lowercase().as_str(),
-                        "pdf" | "docx" | "pptx"
-                    );
-                    if chunk_count == 0 && is_doc {
-                        eprintln!("no searchable text extracted: {}", doc.path);
-                    }
-                    indexed += 1;
-                }
-                Err(e) => eprintln!("chunk index failed {}: {e}", doc.path),
             }
             if indexed % 3 == 0 || indexed == 1 {
                 on_progress(IndexProgress {
@@ -675,6 +668,8 @@ where
     }
 
     Ok(IndexReport {
+        failed,
+        first_error,
         indexed,
         skipped,
         scanned,
@@ -683,10 +678,6 @@ where
             .map(|p| p.to_string_lossy().into_owned())
             .collect(),
     })
-}
-
-pub fn index_machine(conn: &Connection) -> Result<IndexReport, String> {
-    index_machine_with_progress(conn, |_| {})
 }
 
 fn stored_hash(conn: &Connection, path: &str) -> SqlResult<Option<String>> {
@@ -700,89 +691,49 @@ fn stored_hash(conn: &Connection, path: &str) -> SqlResult<Option<String>> {
     Ok(value.flatten().filter(|h| !h.is_empty()))
 }
 
-fn index_document_content(
-    conn: &Connection,
-    document_id: i64,
-    doc: &DocumentsType,
-) -> SqlResult<usize> {
-    clear_document_chunks(conn, document_id, &doc.path)?;
-    let chunks = match extract_chunks(&doc.path) {
-        Ok(c) => c,
-        Err(e) => {
-            let is_doc = matches!(
-                doc.file_type.to_ascii_lowercase().as_str(),
-                "pdf" | "docx" | "pptx"
-            );
-            if is_doc {
-                eprintln!("extract failed {}: {e}", doc.path);
-            }
-            // Still remember the file for filename search + preview message.
-            vec![TextChunk {
-                content: format!(
-                    "{} (could not read content: {})",
-                    doc.name,
-                    e.chars().take(120).collect::<String>()
-                ),
-                line_start: None,
-                line_end: None,
-                page_number: if doc.file_type.eq_ignore_ascii_case("pdf") {
-                    Some(1)
-                } else {
-                    None
-                },
-                slide_number: None,
-            }]
-        }
+fn index_document_content(conn: &Connection, doc: &DocumentsType) -> Result<(), String> {
+    let media = media_kind(&doc.file_type);
+    let chunks = if let Some(kind) = media {
+        vec![TextChunk {
+            content: format!("{} ({kind})", doc.name),
+            page_number: None,
+            slide_number: None,
+            line_start: None,
+            line_end: None,
+        }]
+    } else {
+        extract_chunks(&doc.path)?
     };
-    let count = chunks.len();
+    let mut passages = Vec::new();
     for chunk in &chunks {
-        insert_chunk(conn, document_id, doc, chunk)?;
+        // Bound individual inputs even for single-line code and very long PDF pages.
+        let mut chars = chunk.content.chars().peekable();
+        while chars.peek().is_some() {
+            let content: String = chars.by_ref().take(4000).collect();
+            let input = if media.is_some() { &doc.path } else { &content };
+            let vector = embeddings::encode(media.unwrap_or("text"), input, &doc.name)?;
+            let bytes: Vec<u8> = vector.iter().flat_map(|x| x.to_le_bytes()).collect();
+            passages.push((chunk, content, bytes));
+        }
     }
-    Ok(count)
-}
-
-fn clear_document_chunks(conn: &Connection, document_id: i64, path: &str) -> SqlResult<()> {
-    conn.execute("DELETE FROM chunks_fts WHERE path = ?1", params![path])?;
-    conn.execute(
-        "DELETE FROM chunks WHERE document_id = ?1",
-        params![document_id],
-    )?;
-    Ok(())
-}
-
-fn insert_chunk(
-    conn: &Connection,
-    document_id: i64,
-    doc: &DocumentsType,
-    chunk: &TextChunk,
-) -> SqlResult<()> {
-    conn.execute(
-        "INSERT INTO chunks (document_id, content, page_number, slide_number, line_start, line_end)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        params![
-            document_id,
-            chunk.content,
-            chunk.page_number,
-            chunk.slide_number,
-            chunk.line_start,
-            chunk.line_end
-        ],
-    )?;
-    conn.execute(
-        "INSERT INTO chunks_fts (content, path, name, line_start, line_end, page_number, slide_number, file_type)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-        params![
-            chunk.content,
-            doc.path,
-            doc.name,
-            chunk.line_start,
-            chunk.line_end,
-            chunk.page_number,
-            chunk.slide_number,
-            doc.file_type
-        ],
-    )?;
-    Ok(())
+    // Do inference before taking the write lock. A failed replacement keeps the
+    // previous fingerprint, chunks and vectors together for the next retry.
+    let save = || -> SqlResult<()> {
+        let tx = conn.unchecked_transaction()?;
+        let id = upsert_document(&tx, doc)?;
+        tx.execute("DELETE FROM chunks WHERE document_id = ?1", [id])?;
+        for (chunk, content, bytes) in passages {
+            tx.execute("INSERT INTO chunks(document_id, content, page_number, slide_number, line_start, line_end)
+                        VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![id, content, chunk.page_number, chunk.slide_number, chunk.line_start, chunk.line_end])?;
+            tx.execute(
+                "INSERT INTO gemma2_vectors(chunk_id, embedding) VALUES (?1, ?2)",
+                params![tx.last_insert_rowid(), bytes],
+            )?;
+        }
+        tx.commit()
+    };
+    save().map_err(|e| e.to_string())
 }
 
 pub fn upsert_document(conn: &Connection, event: &DocumentsType) -> SqlResult<i64> {
@@ -817,7 +768,7 @@ pub fn list_documents(conn: &Connection, limit: i64) -> SqlResult<Vec<DocumentsT
     let mut stmt = conn.prepare(
         "SELECT path, name, type, size, modified_at, indexed_at, hash
          FROM documents
-         ORDER BY indexed_at DESC
+         ORDER BY indexed_at DESC, id DESC
          LIMIT ?1",
     )?;
     let rows = stmt.query_map(params![limit], |row| {
@@ -838,21 +789,12 @@ pub fn list_documents(conn: &Connection, limit: i64) -> SqlResult<Vec<DocumentsT
     Ok(out)
 }
 
-fn build_fts_query(raw: &str) -> Option<String> {
-    let tokens: Vec<String> = raw
-        .split(|c: char| !c.is_alphanumeric() && c != '_')
-        .filter(|t| t.len() >= 2)
-        .map(|t| t.to_lowercase())
-        .collect();
-    if tokens.is_empty() {
-        None
-    } else {
-        // Phrase-friendly: AND tokens so "bit manipulation" prefers chunks with both.
-        Some(tokens.join(" "))
-    }
-}
-
-fn hit_location(page: Option<i64>, slide: Option<i64>, start: Option<i64>, end: Option<i64>) -> String {
+fn hit_location(
+    page: Option<i64>,
+    slide: Option<i64>,
+    start: Option<i64>,
+    end: Option<i64>,
+) -> String {
     if let Some(p) = page {
         return format!("Page {p}");
     }
@@ -866,93 +808,112 @@ fn hit_location(page: Option<i64>, slide: Option<i64>, start: Option<i64>, end: 
     }
 }
 
-pub fn search(conn: &Connection, query: &str, limit: i64) -> SqlResult<Vec<SearchHit>> {
-    let mut out = Vec::new();
-    let mut seen = std::collections::HashSet::new();
-
-    if let Some(fts_query) = build_fts_query(query) {
-        let mut stmt = conn.prepare(
-            "SELECT path, name,
-                    snippet(chunks_fts, 0, '⟦', '⟧', '…', 18),
-                    line_start, line_end, page_number, slide_number, file_type
-             FROM chunks_fts
-             WHERE chunks_fts MATCH ?1
-             LIMIT ?2",
-        )?;
-
-        let rows = stmt.query_map(params![fts_query, limit], |row| {
-            let line_start: Option<i64> = row.get(3)?;
-            let line_end: Option<i64> = row.get(4)?;
-            let page_number: Option<i64> = row.get(5)?;
-            let slide_number: Option<i64> = row.get(6)?;
-            let file_type: String = row.get::<_, Option<String>>(7)?.unwrap_or_default();
-            Ok(SearchHit {
-                path: row.get(0)?,
-                name: row.get(1)?,
-                snippet: row.get(2)?,
-                line_start,
-                line_end,
-                page_number,
-                slide_number,
-                file_type,
-                location: hit_location(page_number, slide_number, line_start, line_end),
-            })
-        })?;
-
-        for row in rows {
-            let hit = row?;
-            let key = format!(
-                "{}:{}:{}:{}",
-                hit.path,
-                hit.page_number.unwrap_or(0),
-                hit.slide_number.unwrap_or(0),
-                hit.line_start.unwrap_or(0)
-            );
-            if seen.insert(key) {
-                out.push(hit);
-            }
-        }
+pub fn search(conn: &Connection, query: &str, limit: usize) -> Result<Vec<SearchHit>, String> {
+    let query = query.trim();
+    if query.is_empty() || limit == 0 {
+        return Ok(Vec::new());
     }
+    let has_vectors: bool = conn
+        .query_row("SELECT EXISTS(SELECT 1 FROM gemma2_vectors)", [], |r| {
+            r.get(0)
+        })
+        .map_err(|e| e.to_string())?;
+    let vector = if has_vectors {
+        embeddings::encode("query", query, "")?
+    } else {
+        Vec::new()
+    };
+    ranked_hits(conn, query, &vector, limit).map_err(|e| e.to_string())
+}
 
-    // Filename matches are secondary — content chunks come first (PRD).
-    let like = format!("%{}%", query.trim());
-    let mut name_stmt = conn.prepare(
-        "SELECT path, name, type
-         FROM documents
-         WHERE name LIKE ?1 OR path LIKE ?1
-         ORDER BY name
-         LIMIT ?2",
+fn ranked_hits(
+    conn: &Connection,
+    query: &str,
+    vector: &[f32],
+    limit: usize,
+) -> SqlResult<Vec<SearchHit>> {
+    let tx = conn.unchecked_transaction()?;
+    let mut hits = Vec::new();
+    let mut names = tx.prepare(
+        "SELECT path, name, COALESCE(type, '') FROM documents
+         WHERE instr(lower(name), lower(?1)) > 0 OR instr(lower(path), lower(?1)) > 0
+         ORDER BY (lower(name) = lower(?1)) DESC, name, path LIMIT ?2",
     )?;
-    let name_rows = name_stmt.query_map(params![like, limit], |row| {
-        let file_type: String = row.get::<_, Option<String>>(2)?.unwrap_or_default();
+    for row in names.query_map(params![query, limit as i64], |r| {
         Ok(SearchHit {
-            path: row.get(0)?,
-            name: row.get(1)?,
-            snippet: "Matched by filename (open to browse)".into(),
+            chunk_id: None,
+            path: r.get(0)?,
+            name: r.get(1)?,
+            file_type: r.get(2)?,
+            snippet: "Matched by filename or path".into(),
+            location: "Filename".into(),
             line_start: None,
             line_end: None,
             page_number: None,
             slide_number: None,
-            file_type,
-            location: "Filename".into(),
         })
-    })?;
-
-    for row in name_rows {
-        let hit = row?;
-        if seen.insert(format!("{}:name", hit.path)) {
-            out.push(hit);
+    })? {
+        hits.push(row?);
+    }
+    if vector.is_empty() {
+        return Ok(hits);
+    }
+    // Keep literal navigation available without letting a common folder name
+    // consume every slot before a content match can be shown.
+    let extra_names = hits.split_off(hits.len().min(3).min(limit));
+    let remaining = limit - hits.len();
+    if remaining == 0 {
+        return Ok(hits);
+    }
+    // Both sides are unit vectors. Their dot product is cosine similarity.
+    // Retain just the best K IDs while streaming the on-disk vectors.
+    let mut ranked: Vec<(f32, i64)> = Vec::with_capacity(remaining + 1);
+    let mut scan =
+        tx.prepare("SELECT chunk_id, embedding FROM gemma2_vectors ORDER BY chunk_id")?;
+    let mut rows = scan.query([])?;
+    while let Some(row) = rows.next()? {
+        let blob = row.get_ref(1)?.as_blob()?;
+        if blob.len() != vector.len() * 4 {
+            continue;
         }
-        if out.len() as i64 >= limit {
-            break;
+        let score: f32 = blob
+            .chunks_exact(4)
+            .zip(vector)
+            .map(|(b, q)| f32::from_le_bytes([b[0], b[1], b[2], b[3]]) * q)
+            .sum();
+        let pos = ranked.partition_point(|(other, _)| *other >= score);
+        if pos < remaining {
+            ranked.insert(pos, (score, row.get(0)?));
+            ranked.truncate(remaining);
         }
     }
-
-    Ok(out)
+    let mut select = tx.prepare(
+        "SELECT d.path, d.name, d.type, substr(c.content,1,200), c.line_start, c.line_end, c.page_number, c.slide_number
+         FROM chunks c JOIN documents d ON d.id = c.document_id WHERE c.id = ?1")?;
+    for (_, id) in ranked {
+        hits.push(select.query_row([id], |r| {
+            let (start, end, page, slide) = (r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?);
+            Ok(SearchHit {
+                chunk_id: Some(id),
+                path: r.get(0)?,
+                name: r.get(1)?,
+                file_type: r.get(2)?,
+                snippet: r.get(3)?,
+                line_start: start,
+                line_end: end,
+                page_number: page,
+                slide_number: slide,
+                location: hit_location(page, slide, start, end),
+            })
+        })?);
+    }
+    hits.extend(extra_names.into_iter().take(limit - hits.len()));
+    Ok(hits)
 }
 
 pub fn file_preview(
     conn: &Connection,
+    chunk_id: Option<i64>,
     path: &str,
     line_start: Option<i64>,
     line_end: Option<i64>,
@@ -960,106 +921,32 @@ pub fn file_preview(
     slide_number: Option<i64>,
     query: &str,
 ) -> Result<FilePreview, String> {
-    // Prefer indexed chunks — never re-parse PDF/DOCX on every Spotlight keystroke.
     let (name, file_type, size) = conn
         .query_row(
-            "SELECT name, type, size FROM documents WHERE path = ?1",
-            params![path],
-            |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, Option<String>>(1)?.unwrap_or_default(),
-                    row.get::<_, Option<i64>>(2)?.unwrap_or(0),
-                ))
-            },
+            "SELECT name, COALESCE(type, ''), COALESCE(size, 0) FROM documents WHERE path = ?1",
+            [path],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
-        .unwrap_or_else(|_| {
-            let fallback = path_to_document(path).unwrap_or(DocumentsType {
-                path: path.to_string(),
-                name: Path::new(path)
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .unwrap_or(path)
-                    .to_string(),
-                file_type: Path::new(path)
-                    .extension()
-                    .and_then(|e| e.to_str())
-                    .unwrap_or("")
-                    .to_string(),
-                size: 0,
-                modified_at: String::new(),
-                indexed_at: String::new(),
-                hash: String::new(),
-            });
-            (fallback.name, fallback.file_type, fallback.size)
-        });
-
-    let chunks = load_preview_chunks(conn, path).unwrap_or_default();
-    let ext = file_type.to_ascii_lowercase();
-    let is_officeish = matches!(ext.as_str(), "pdf" | "docx" | "pptx" | "doc" | "txt" | "md");
-
-    let (content, location) = if let Some(page) = page_number {
-        let body = chunks
-            .iter()
-            .find(|c| c.page_number == Some(page))
-            .map(|c| c.content.clone())
-            .or_else(|| chunks.first().map(|c| c.content.clone()))
-            .unwrap_or_default();
-        (trim_preview(&body, 2800), format!("Page {page}"))
-    } else if let Some(slide) = slide_number {
-        let body = chunks
-            .iter()
-            .find(|c| c.slide_number == Some(slide))
-            .map(|c| c.content.clone())
-            .unwrap_or_default();
-        (trim_preview(&body, 2800), format!("Slide {slide}"))
-    } else if is_officeish || line_start.is_none() {
-        let body = chunks
-            .iter()
-            .take(3)
-            .map(|c| c.content.as_str())
-            .collect::<Vec<_>>()
-            .join("\n\n");
-        let loc = match ext.as_str() {
-            "pdf" => "Document".into(),
-            "pptx" => "Presentation".into(),
-            "docx" | "doc" => "Document".into(),
-            _ => hit_location(None, None, line_start, line_end),
-        };
-        (trim_preview(&body, 2800), loc)
+        .map_err(|e| e.to_string())?;
+    let filename_hit = [line_start, line_end, page_number, slide_number]
+        .iter()
+        .all(Option::is_none);
+    let content: Option<String> = conn.query_row(
+        "SELECT c.content FROM chunks c JOIN documents d ON d.id = c.document_id
+         WHERE d.path = ?1 AND (?7 IS NULL OR c.id = ?7) AND (?2 OR
+            (c.line_start IS ?3 AND c.line_end IS ?4 AND c.page_number IS ?5 AND c.slide_number IS ?6))
+         ORDER BY c.id LIMIT 1",
+        params![path, filename_hit, line_start, line_end, page_number, slide_number, chunk_id],
+        |row| row.get(0),
+    ).optional().map_err(|e| e.to_string())?;
+    let content = content.unwrap_or_else(|| {
+        "This passage is no longer indexed. Search again or open the file.".into()
+    });
+    let location = if filename_hit {
+        "File".into()
     } else {
-        let text = chunks
-            .iter()
-            .map(|c| c.content.as_str())
-            .collect::<Vec<_>>()
-            .join("\n");
-        let lines: Vec<&str> = text.lines().collect();
-        let body = if lines.is_empty() {
-            text
-        } else {
-            let start = (line_start.unwrap_or(1).max(1) as usize).saturating_sub(1);
-            let end = (line_end.unwrap_or(start as i64 + 1).max(1) as usize).min(lines.len());
-            let pad_start = start.saturating_sub(4);
-            let pad_end = (end + 8).min(lines.len());
-            lines[pad_start..pad_end]
-                .iter()
-                .enumerate()
-                .map(|(i, line)| format!("{:>4} │ {}", pad_start + i + 1, line))
-                .collect::<Vec<_>>()
-                .join("\n")
-        };
-        (
-            trim_preview(&body, 2800),
-            hit_location(page_number, slide_number, line_start, line_end),
-        )
+        hit_location(page_number, slide_number, line_start, line_end)
     };
-
-    let content = if content.trim().is_empty() {
-        "No indexed preview yet — run Update index, or open the file.".into()
-    } else {
-        content
-    };
-
     Ok(FilePreview {
         path: path.to_string(),
         name,
@@ -1073,39 +960,6 @@ pub fn file_preview(
         content,
         query: query.to_string(),
     })
-}
-
-fn load_preview_chunks(conn: &Connection, path: &str) -> SqlResult<Vec<TextChunk>> {
-    let mut stmt = conn.prepare(
-        "SELECT c.content, c.page_number, c.slide_number, c.line_start, c.line_end
-         FROM chunks c
-         JOIN documents d ON d.id = c.document_id
-         WHERE d.path = ?1
-         ORDER BY c.id
-         LIMIT 12",
-    )?;
-    let rows = stmt.query_map(params![path], |row| {
-        Ok(TextChunk {
-            content: row.get(0)?,
-            page_number: row.get(1)?,
-            slide_number: row.get(2)?,
-            line_start: row.get(3)?,
-            line_end: row.get(4)?,
-        })
-    })?;
-    let mut out = Vec::new();
-    for row in rows {
-        out.push(row?);
-    }
-    Ok(out)
-}
-
-fn trim_preview(text: &str, max_chars: usize) -> String {
-    let trimmed = text.trim();
-    if trimmed.chars().count() <= max_chars {
-        return trimmed.to_string();
-    }
-    format!("{}…", trimmed.chars().take(max_chars).collect::<String>())
 }
 
 /// Open a file; for PDFs try to jump near the page when the OS viewer supports it.
@@ -1134,5 +988,134 @@ pub fn open_document(path: &str, page_number: Option<i64>) -> Result<(), String>
     {
         let _ = (path, page_number);
         Err("open_document: unsupported OS".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fixture() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::database::migrate(&conn).unwrap();
+        conn.execute(
+            "INSERT INTO documents(id, path, name, type) VALUES (1,'notes.rs','notes.rs','rs')",
+            [],
+        )
+        .unwrap();
+        conn
+    }
+
+    #[test]
+    fn repeated_previews_find_the_selected_chunk_beyond_the_first_twelve() {
+        let conn = fixture();
+        for n in 1..=20 {
+            conn.execute(
+                "INSERT INTO chunks(document_id,content,line_start,line_end)
+                 VALUES (1, ?1, ?2, ?3)",
+                params![format!("passage {n}"), 40 * n - 39, 40 * n],
+            )
+            .unwrap();
+        }
+        for n in [1, 20, 2, 19] {
+            let preview = file_preview(
+                &conn,
+                Some(n),
+                "notes.rs",
+                Some(40 * n - 39),
+                Some(40 * n),
+                None,
+                None,
+                "passage",
+            )
+            .unwrap();
+            assert_eq!(preview.content, format!("passage {n}"));
+        }
+        let missing =
+            file_preview(&conn, None, "notes.rs", None, None, Some(27), None, "").unwrap();
+        assert!(missing.content.contains("no longer indexed"));
+    }
+
+    #[test]
+    fn ranking_and_preview_use_the_same_passage_id() {
+        let conn = fixture();
+        let mut query = vec![0.0_f32; embeddings::DIM];
+        query[0] = 1.0;
+        for (i, score) in [0.1_f32, 0.9, 0.4].into_iter().enumerate() {
+            conn.execute(
+                "INSERT INTO chunks(document_id, content, page_number) VALUES (1, ?1, 2)",
+                [format!("part {i}")],
+            )
+            .unwrap();
+            let id = conn.last_insert_rowid();
+            let mut v = vec![0.0_f32; embeddings::DIM];
+            v[0] = score;
+            v[1] = (1.0 - score * score).sqrt();
+            let blob: Vec<u8> = v.iter().flat_map(|x| x.to_le_bytes()).collect();
+            conn.execute(
+                "INSERT INTO gemma2_vectors VALUES (?1, ?2)",
+                params![id, blob],
+            )
+            .unwrap();
+        }
+        let hits = ranked_hits(&conn, "concept", &query, 2).unwrap();
+        assert_eq!(
+            hits.iter().map(|h| h.snippet.as_str()).collect::<Vec<_>>(),
+            ["part 1", "part 2"]
+        );
+        let selected = &hits[0];
+        assert_eq!(
+            file_preview(
+                &conn,
+                selected.chunk_id,
+                &selected.path,
+                None,
+                None,
+                selected.page_number,
+                None,
+                ""
+            )
+            .unwrap()
+            .content,
+            selected.snippet
+        );
+    }
+    #[test]
+    #[ignore = "requires the local EmbeddingGemma 2 runtime and weights"]
+    fn local_model_indexes_and_retrieves_an_actual_file() {
+        let dir = std::env::temp_dir().join(format!("atlas-search-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let conn = fixture();
+        conn.pragma_update(None, "foreign_keys", true).unwrap();
+        let path = dir.join("a.txt");
+        let other = dir.join("b.txt");
+        std::fs::write(
+            &path,
+            "Replace the worn washer to stop a dripping water tap.",
+        )
+        .unwrap();
+        std::fs::write(&other, "The orchestra will perform a piano concerto.").unwrap();
+        for file in [&path, &other] {
+            let doc = path_to_document(file.to_str().unwrap()).unwrap();
+            index_document_content(&conn, &doc).unwrap();
+            assert_eq!(stored_hash(&conn, &doc.path).unwrap(), Some(doc.hash));
+        }
+        let hits = search(&conn, "How do I repair a leaking sink?", 2).unwrap();
+        assert_eq!(hits[0].name, "a.txt");
+        let hit = &hits[0];
+        assert!(file_preview(
+            &conn,
+            hit.chunk_id,
+            &hit.path,
+            hit.line_start,
+            hit.line_end,
+            hit.page_number,
+            hit.slide_number,
+            ""
+        )
+        .unwrap()
+        .content
+        .contains("washer"));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

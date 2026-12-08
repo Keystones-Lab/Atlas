@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Atlas guide — data journeys</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <p class="brand">Atlas guide <span>data journeys</span></p>
+    <nav class="pages">
+      <a href="index.html">Start</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="ipc.html">Invoke and events</a>
+      <a href="frontend.html">UI and interfaces</a>
+      <a href="rust-shell.html">Rust shell</a>
+      <a href="database.html">SQLite</a>
+      <a href="fts.html">FTS</a>
+      <a href="indexer.html">Indexer functions</a>
+      <a href="activity.html">Activity</a>
+      <a href="journeys.html" aria-current="page">Data journeys</a>
+      <a href="extending.html">Upgrade and reuse</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <h1>Data journeys</h1>
+    <p class="lede">Each section follows one user action from the click or the key to the bytes on disk and back to pixels. Function names here are the ones in the repo. Use them as search keys.</p>
+
+    <h2>1. Process start</h2>
+    <ol>
+      <li>Windows starts the <code>files</code> executable.</li>
+      <li><code>main</code> calls <code>files_lib::run</code>.</li>
+      <li>The opener plugin is registered. The indexing flag is stored, set to false.</li>
+      <li><code>setup</code> calls <code>database::init</code>.
+        <ul>
+          <li><code>open_connection</code> creates <code>database/</code> if needed, opens or creates <code>atlas.db</code>, sets WAL and a 5 second busy timeout.</li>
+          <li><code>migrate</code> creates <code>documents</code>, <code>chunks</code>, <code>activity_events</code>, and <code>schema_meta</code> if they are missing.</li>
+          <li>If <code>fts_version</code> is not <code>3</code>, it drops and recreates <code>chunks_fts</code> and writes the version.</li>
+        </ul>
+      </li>
+      <li>That connection is wrapped in <code>Mutex</code> and <code>Arc</code> and given to Tauri with <code>manage</code>.</li>
+      <li><code>start_tracker</code> spawns the activity thread. It will sleep 750 ms before the first sample.</li>
+      <li>The shortcut plugin is installed. The first free shortcut among Ctrl+Win+Space, Ctrl+Shift+Space, and Alt+Space is registered.</li>
+      <li>Tauri creates the <code>main</code> window (visible) and the <code>spotlight</code> window (hidden). Both load the frontend.</li>
+      <li>In each webview, <code>main.tsx</code> reads the label. Main renders <code>App</code>. Spotlight renders <code>SpotlightWindow</code>, which is invisible because the window is hidden. Its React tree still mounts.</li>
+      <li><code>App</code>’s mount effect fires four loads and two intervals:
+        <ul>
+          <li><code>get_system_info</code> and <code>get_processes_info</code> — no database. sysinfo reads the OS. JSON returns. Meters and the process table render.</li>
+          <li><code>get_recent_activity</code> — locks the mutex, reads 12 rows, unlocks. History renders. The newest row becomes the focus card if no live event has arrived yet.</li>
+          <li><code>list_documents</code> — locks the same mutex, reads up to 400 document rows. Library data is ready even if the Find tab is showing. The count in the rail updates.</li>
+          <li><code>get_index_roots</code> — filesystem checks only. The root list renders.</li>
+        </ul>
+      </li>
+    </ol>
+    <p>No file contents are read during startup. The index does not run.</p>
+
+    <h2>2. You click “Index this PC” or “Update index”</h2>
+    <ol>
+      <li><code>handleIndex</code> sets the button into the disabled “Updating in background…” state and sets a status sentence.</li>
+      <li><code>invoke("index_files")</code> enters <code>index_files</code>, which calls <code>spawn_index</code>.</li>
+      <li>If the atomic flag is already true, invoke rejects with <code>Indexing is already running</code>. The button re-enables and the message becomes that string.</li>
+      <li>Otherwise the flag becomes true, a thread starts, and invoke resolves with nothing. The button stays disabled because React is waiting for <code>index-done</code>, not for invoke.</li>
+      <li>The thread opens a second SQLite connection and runs <code>migrate</code> again.</li>
+      <li><code>index_machine_with_progress</code> lists roots. For Documents, then Desktop, then Downloads, then OneDrive if those folders exist:
+        <ul>
+          <li><code>collect_files</code> walks, skipping the tooling directory names, depth past 40, non-allowed extensions, tiny files, and files over 80 MB.</li>
+          <li>Each new path is scanned. A duplicate path across roots is ignored.</li>
+          <li><code>path_to_document</code> reads metadata only and builds <code>v2:size:mtime</code>.</li>
+          <li>If <code>documents.hash</code> for that path equals that string, the file is skipped. Progress may emit every 25 scans.</li>
+          <li>Otherwise <code>upsert_document</code> writes the catalog row and returns the id.</li>
+          <li><code>clear_document_chunks</code> deletes old FTS rows for the path and old chunk rows for the id.</li>
+          <li><code>extract_chunks</code> reads the file. PDF, DOCX, and PPTX take their special paths. Other allowed files are read as text and cut every 40 lines.</li>
+          <li>Each chunk is inserted into <code>chunks</code> and into <code>chunks_fts</code>. The FTS insert updates the word index.</li>
+          <li>About every 3 successful files, the closure emits <code>index-progress</code>. The dashboard listener sets the status line, including <code>current_path</code>.</li>
+        </ul>
+      </li>
+      <li>The thread emits <code>index-done</code> with counts and the root list, then sets the flag back to false.</li>
+      <li>The dashboard clears the spinner, writes the summary (“N new/changed · M unchanged · …”), and calls <code>list_documents</code> again so the Library and the count match the new rows.</li>
+    </ol>
+    <p>During this whole scan the activity thread may lock the other connection and insert focus changes. Search can open a third connection and read FTS rows that have already been committed. You can search while an update is running. You will see a mix of old and new chunks depending on which files have been rewritten so far.</p>
+
+    <h2>3. You type in the Find tab</h2>
+    <ol>
+      <li>The input’s <code>onChange</code> calls <code>setQuery</code>. React re-renders. The effect cleanup cancels the previous 280 ms timer and starts a new one.</li>
+      <li>When you pause, <code>runSearch</code> runs. Blank query clears the list and does not call Rust.</li>
+      <li><code>invoke("search_files", { query })</code>. The key is already <code>query</code> on both sides.</li>
+      <li><code>search_files</code> opens a connection.</li>
+      <li><code>build_fts_query</code> tokenizes. If at least one token remains, the FTS <code>SELECT</code> with <code>MATCH</code> and <code>snippet()</code> runs. Hits are deduped and pushed.</li>
+      <li>The filename <code>LIKE</code> query runs against <code>documents</code> and appends until 40 hits.</li>
+      <li>The vector is serialized. Each <code>SearchHit</code> field name is snake_case in JSON.</li>
+      <li><code>setHits</code> stores it. If the Find tab is visible, <code>hits.map</code> renders buttons. <code>highlightSnippet</code> turns ⟦ ⟧ into marks.</li>
+      <li>A click calls <code>handleOpen</code>, which is journey 5.</li>
+    </ol>
+    <p>The Find tab never reads <code>chunks</code>. It only shows the snippet FTS returned, plus the path and the location string.</p>
+
+    <h2>4. You open Spotlight and type</h2>
+    <ol>
+      <li>A registered global shortcut fires the plugin handler, which calls <code>show_spotlight_only</code>. Or, if the dashboard webview is focused, Ctrl+K does <code>invoke("open_spotlight_window")</code>, which calls the same helper.</li>
+      <li>The hidden window is shown and focused. It emits <code>spotlight-shown</code>. Spotlight’s listener focuses the input. The previous query text is still in React state if you opened Spotlight earlier in this process.</li>
+      <li>Typing debounces for 220 ms, then <code>runSearch</code>. <code>searchSeq</code> protects against out-of-order replies.</li>
+      <li>The search path is the same Rust function as the Find tab, including a new connection and the same limit of 40.</li>
+      <li>When <code>hits</code> or <code>active</code> changes, an 80 ms timer calls <code>loadPreview</code> on <code>hits[active]</code>.</li>
+      <li><code>hitToQuickPreview</code> paints the snippet immediately so the pane is not blank.</li>
+      <li><code>invoke("preview_file", { path, lineStart, lineEnd, pageNumber, slideNumber, query })</code>.</li>
+      <li><code>preview_file</code> opens yet another connection and calls <code>file_preview</code>.</li>
+      <li><code>file_preview</code> reads <code>documents</code> for the header and <code>chunks</code> joined to <code>documents</code> for up to 12 content rows. It does not call <code>extract_chunks</code>. It does not update FTS.</li>
+      <li>The preview JSON replaces the quick preview if <code>previewSeq</code> still matches.</li>
+      <li><code>highlightPreview</code> marks literal query tokens in that body.</li>
+      <li>Arrow keys change <code>active</code>, which repeats the preview path. Escape calls <code>hide_spotlight</code>, which hides the window and leaves the main window where it was.</li>
+    </ol>
+
+    <h2>5. You open a hit</h2>
+    <ol>
+      <li>Dashboard Find click, Library row click, Spotlight Enter, Spotlight row click, or the preview Open button.</li>
+      <li><code>invoke("open_path", { path, pageNumber })</code>. Library passes null for the page.</li>
+      <li>If <code>pageNumber</code> is a number, Rust calls <code>open_document</code>. On Windows that runs <code>cmd /C start "" "C:\path\file.pdf#page=N"</code> with no extra console window. If that returns Ok, the command ends.</li>
+      <li>Otherwise <code>app.opener().open_path</code> asks the OS to open the path with the default application.</li>
+      <li>Spotlight then calls <code>hide_spotlight</code>. The dashboard does not hide itself.</li>
+    </ol>
+    <p>Opening a file does not write SQLite. It does not mark the document as recently used. The activity tracker may notice the new foreground app a few hundred milliseconds later and insert an <code>activity_events</code> row for that application. That row’s <code>path</code> is the application’s executable path, not the document path you just opened.</p>
+
+    <h2>6. You switch to another application</h2>
+    <ol>
+      <li>Within about 750 ms the tracker calls <code>get_active_window</code>.</li>
+      <li>If the PID is Atlas, nothing happens.</li>
+      <li>If the app, title, and path tuple changed, it locks the managed connection, sets <code>ended_at</code> on every still-open activity row, inserts a new row with an empty <code>ended_at</code>, unlocks, and emits <code>activity-changed</code>.</li>
+      <li>The dashboard, if it is still mounted (it is, even when minimized; hide is not called on main), updates the focus card and prepends history.</li>
+      <li>Spotlight does not listen for this event. Its UI does not show the active window.</li>
+    </ol>
+
+    <h2>7. The two-second meter refresh</h2>
+    <p>Independent of search and of SQLite. Every 2 seconds <code>Promise.all</code> calls <code>get_system_info</code> and <code>get_processes_info</code>. Each builds its own sysinfo snapshot and sleeps once so CPU percent is a delta. Results land in <code>systemInfo</code> and <code>processInfo</code>. The meters recompute percentages in the render. Disk numbers stay 0 if there is no <code>C:\</code> mount, which matters on a machine where the system drive has another letter.</p>
+
+    <h2>Who touches which table, in one grid</h2>
+    <table>
+      <thead>
+        <tr><th>Action</th><th>documents</th><th>chunks</th><th>chunks_fts</th><th>activity_events</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>App start migrate</td><td>create if missing</td><td>create if missing</td><td>create if version ≠ 3 (and drop first)</td><td>create if missing</td></tr>
+        <tr><td>Index a changed file</td><td>insert or update</td><td>delete by id, insert</td><td>delete by path, insert</td><td></td></tr>
+        <tr><td>Index an unchanged file</td><td>read hash only</td><td></td><td></td><td></td></tr>
+        <tr><td>Library refresh</td><td>select</td><td></td><td></td><td></td></tr>
+        <tr><td>Search</td><td>select LIKE</td><td></td><td>MATCH + snippet</td><td></td></tr>
+        <tr><td>Preview</td><td>select one path</td><td>select join, limit 12</td><td></td><td></td></tr>
+        <tr><td>Focus change</td><td></td><td></td><td></td><td>update open rows, insert</td></tr>
+        <tr><td>History load</td><td></td><td></td><td></td><td>select</td></tr>
+        <tr><td>Open a file</td><td></td><td></td><td></td><td></td></tr>
+      </tbody>
+    </table>
+
+    <footer class="page-foot"><a href="extending.html">Next: upgrade and reuse</a></footer>
+  </main>
+</body>
+</html>

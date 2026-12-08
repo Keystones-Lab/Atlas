@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Atlas guide — FTS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <p class="brand">Atlas guide <span>full-text search</span></p>
+    <nav class="pages">
+      <a href="index.html">Start</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="ipc.html">Invoke and events</a>
+      <a href="frontend.html">UI and interfaces</a>
+      <a href="rust-shell.html">Rust shell</a>
+      <a href="database.html">SQLite</a>
+      <a href="fts.html" aria-current="page">FTS</a>
+      <a href="indexer.html">Indexer functions</a>
+      <a href="activity.html">Activity</a>
+      <a href="journeys.html">Data journeys</a>
+      <a href="extending.html">Upgrade and reuse</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <h1>How FTS works in this app</h1>
+    <p class="lede">FTS means full-text search. In this repo it is one SQLite virtual table, <code>chunks_fts</code>, created with FTS5. Indexing fills it. Typing queries it. This page explains the mechanism with the exact options this code chose.</p>
+
+    <h2>The problem it solves</h2>
+    <p>After indexing, the text of your files sits in <code>chunks.content</code>. A simple search would be:</p>
+    <pre>SELECT * FROM chunks WHERE content LIKE '%manipulation%';</pre>
+    <p>SQLite must look at every chunk. For a few files that is fine. For thousands of pages it gets slow, and it only finds the exact character sequence. It does not know that the text is made of words.</p>
+    <p>FTS5 builds a second structure, an inverted index:</p>
+    <pre>word "manipul"  →  row 12, row 90, row 441
+word "bit"      →  row 12, row 15</pre>
+    <p>A query looks up the words and intersects the lists. It does not re-read every PDF.</p>
+    <p>“Indexing” in Atlas means two different jobs that people mix up:</p>
+    <ul>
+      <li><strong>File indexing</strong> — walk the disk, extract text, insert rows. That is <code>index_machine_with_progress</code>.</li>
+      <li><strong>The FTS index</strong> — the word lists FTS5 maintains when you <code>INSERT</code> into <code>chunks_fts</code>. You do not build those lists yourself. The insert does it.</li>
+    </ul>
+
+    <h2>The exact table</h2>
+    <p>From <code>database.rs</code>, created only when <code>fts_version</code> is not already <code>"3"</code>:</p>
+    <pre>CREATE VIRTUAL TABLE chunks_fts USING fts5(
+    content,
+    path UNINDEXED,
+    name UNINDEXED,
+    line_start UNINDEXED,
+    line_end UNINDEXED,
+    page_number UNINDEXED,
+    slide_number UNINDEXED,
+    file_type UNINDEXED,
+    tokenize = 'porter unicode61'
+);</pre>
+
+    <h3><code>USING fts5</code></h3>
+    <p>This tells SQLite “do not store this as an ordinary table. Load the FTS5 module and let it manage the storage.” You still <code>INSERT</code>, <code>DELETE</code>, and <code>SELECT</code> it with SQL. Underneath, FTS5 keeps several shadow tables (names like <code>chunks_fts_data</code>, <code>chunks_fts_idx</code>). Leave those alone. <code>DROP TABLE chunks_fts</code> removes them together.</p>
+
+    <h3>Column <code>content</code></h3>
+    <p>This is the only column that is tokenized and entered into the word index. It is column index <code>0</code>. The snippet function later refers to it as column <code>0</code>.</p>
+    <p>The text stored here is the same string inserted into <code>chunks.content</code>. FTS5 also keeps its own copy of that text so it can build snippets without opening the original file.</p>
+
+    <h3><code>UNINDEXED</code></h3>
+    <p>An <code>UNINDEXED</code> column is saved on the row so <code>SELECT</code> can return it, but its text is not split into words and is not searchable with <code>MATCH</code>.</p>
+    <p>That is deliberate:</p>
+    <ul>
+      <li><code>path</code> and <code>name</code> would otherwise match random path segments. Searching “pdf” would hit every PDF path, not the word pdf inside a document. Filename search is a separate <code>LIKE</code> on <code>documents</code>.</li>
+      <li><code>line_start</code>, <code>page_number</code>, and the rest are locations. They travel with the hit so the UI can say “Page 4” without a second query.</li>
+      <li><code>file_type</code> is the extension, stored for the result card. It is not a search term.</li>
+    </ul>
+    <p>Because these values are copied into the FTS row at insert time, a search hit does not <code>JOIN</code> <code>chunks</code> or <code>documents</code>. The FTS row is self-contained. Preview is the feature that joins <code>chunks</code> to <code>documents</code>, because it wants the longer stored text, not the short snippet.</p>
+
+    <h3><code>tokenize = 'porter unicode61'</code></h3>
+    <p>A tokenizer decides what a “word” is.</p>
+    <p><code>unicode61</code> splits on Unicode word boundaries, keeps letters and numbers, and folds case. So <code>Manipulation</code> and <code>manipulation</code> become the same token. Punctuation is not part of the token. An underscore is treated in a way that depends on unicode61 rules; the query builder in this app also keeps <code>_</code> inside tokens when splitting the user’s typing, so identifiers like <code>foo_bar</code> can survive as one token if the tokenizer agrees. The important everyday effect is: case does not matter, and commas do not matter.</p>
+    <p><code>porter</code> is an English stemmer applied after unicode61. It chops words toward a root:</p>
+    <ul>
+      <li><code>running</code>, <code>runs</code>, <code>run</code> tend to land on the same stem.</li>
+      <li>The query is stemmed with the same rules as the stored text. You search stems against stems, not original spellings against original spellings.</li>
+    </ul>
+    <p>Porter is English-centric. It will mangle other languages rather than understand them. It is also imperfect English: it can merge words you wanted distinct. That is the trade this schema chose.</p>
+    <p>Both the inserted document text and the <code>MATCH</code> query pass through this tokenizer. You do not stem in Rust. <code>build_fts_query</code> only splits, lowercases, and drops very short tokens. FTS5 stems after that.</p>
+
+    <h2>How a chunk becomes index entries</h2>
+    <p><code>insert_chunk</code> runs:</p>
+    <pre>INSERT INTO chunks_fts (
+    content, path, name, line_start, line_end,
+    page_number, slide_number, file_type
+) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)</pre>
+    <p>Suppose a PDF page contains “Bit manipulation in Rust.” and the file is <code>C:\Users\HP\Desktop\notes.pdf</code>, page 2. The row’s searchable tokens are roughly the stems of <code>bit</code>, <code>manipulation</code>, <code>in</code>, <code>rust</code>. The path is stored but not tokenized. Page number <code>2</code> is stored but not tokenized.</p>
+    <p>Very common words are still indexed. This schema does not set a stop-word list. The word “in” is a token. FTS5 still works; the posting list for “in” is just large.</p>
+    <p>On re-index, <code>clear_document_chunks</code> runs <code>DELETE FROM chunks_fts WHERE path = ?1</code> first. FTS5 supports DELETE on a table that stores its own content (this one does). The delete removes those rows and updates the word lists. Then new inserts rebuild the entries for that path. Other files stay untouched.</p>
+
+    <h2>How a typed query becomes <code>MATCH</code></h2>
+    <p><code>build_fts_query</code> in <code>indexer.rs</code>:</p>
+    <ol>
+      <li>Split the raw string on every character that is not a letter, not a digit, and not <code>_</code>.</li>
+      <li>Drop pieces shorter than 2 characters. A search for <code>"a"</code> or <code>"I"</code> produces no FTS query.</li>
+      <li>Lowercase each piece.</li>
+      <li>Join the pieces with a single space.</li>
+    </ol>
+    <p><code>"Bit  manipulation!!"</code> becomes the string <code>bit manipulation</code>.</p>
+    <p>If the list is empty, the function returns <code>None</code> and the FTS <code>SELECT</code> is skipped. Filename <code>LIKE</code> still runs.</p>
+    <p>The search function then binds that string as <code>?1</code>:</p>
+    <pre>SELECT path, name,
+       snippet(chunks_fts, 0, '⟦', '⟧', '…', 18),
+       line_start, line_end, page_number, slide_number, file_type
+FROM chunks_fts
+WHERE chunks_fts MATCH ?1
+LIMIT ?2</pre>
+    <p>In FTS5, <code>bit manipulation</code> means both terms. A space is an implicit AND. A chunk must contain a stem of <code>bit</code> and a stem of <code>manipulation</code>. It does not require them to be next to each other. The comment in the code says “phrase-friendly,” but the query is not wrapped in quotes. A true FTS5 phrase would be <code>"bit manipulation"</code> with quote characters inside the query string. This code does not add those quotes. So order and adjacency are not required. Both words are required.</p>
+    <p>The code does not append <code>*</code> for prefix search. <code>manip</code> does not match <code>manipulation</code> unless the stemmer happens to collapse them, which for a short fragment it usually will not.</p>
+    <p>The code does not add <code>ORDER BY rank</code> or <code>ORDER BY bm25(chunks_fts)</code>. FTS5 can rank by relevance. This query does not ask for that. Row order is whatever FTS5 returns without an <code>ORDER BY</code>, which is not a promise of “best match first.” The UI shows them in that order, then appends filename hits.</p>
+    <p><code>LIMIT</code> is 40, passed from <code>search_files</code>. That limit applies to the FTS select. Filename matches are a second query with the same limit, then the combined list is cut at 40.</p>
+
+    <h2>What <code>snippet()</code> returns</h2>
+    <p>Signature used here:</p>
+    <pre>snippet(chunks_fts, 0, '⟦', '⟧', '…', 18)</pre>
+    <table>
+      <thead><tr><th>Argument</th><th>Value</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td>table</td><td><code>chunks_fts</code></td><td>Which FTS table.</td></tr>
+        <tr><td>column</td><td><code>0</code></td><td>The <code>content</code> column.</td></tr>
+        <tr><td>start mark</td><td><code>⟦</code></td><td>Characters placed before a matched token. Unicode, not ASCII brackets, so they are unlikely to appear in source code.</td></tr>
+        <tr><td>end mark</td><td><code>⟧</code></td><td>Characters placed after a matched token.</td></tr>
+        <tr><td>ellipsis</td><td><code>…</code></td><td>Inserted where the function skips text.</td></tr>
+        <tr><td>token count</td><td><code>18</code></td><td>About how many tokens of context to keep. This is tokens, not characters.</td></tr>
+      </tbody>
+    </table>
+    <p>A snippet might look like:</p>
+    <pre>… using ⟦bit⟧ ⟦manipulation⟧ to pack flags …</pre>
+    <p>The original file is not opened to build this. FTS5 uses the text it stored.</p>
+    <p>React’s <code>highlightSnippet</code> splits on <code>⟦</code> and <code>⟧</code> and wraps the inside in <code>&lt;mark class="hit-mark"&gt;</code>. The marks themselves are not shown. If extraction ever produced those characters inside real text, the highlighter would treat them as markers. That is unlikely and unescaped.</p>
+    <p>Spotlight’s quick preview strips the marks with <code>hit.snippet.replace(/⟦|⟧/g, "")</code> so the first paint is plain text, then <code>highlightPreview</code> highlights query words with a JavaScript regular expression on the longer preview body.</p>
+
+    <h2>The second search, which is not FTS</h2>
+    <p>After FTS rows are collected, <code>search</code> always runs:</p>
+    <pre>SELECT path, name, type
+FROM documents
+WHERE name LIKE ?1 OR path LIKE ?1
+ORDER BY name
+LIMIT ?2</pre>
+    <p><code>?1</code> is <code>%</code> + the raw trimmed query + <code>%</code>. This is a substring match on the file name and the full path. It does not use the tokenizer. It does not stem. SQLite’s <code>LIKE</code> is case-insensitive for ASCII letters, so <code>Notes</code> matches <code>notes</code>.</p>
+    <p>Each of these rows becomes a <code>SearchHit</code> with:</p>
+    <ul>
+      <li><code>snippet</code> = <code>"Matched by filename (open to browse)"</code></li>
+      <li><code>location</code> = <code>"Filename"</code></li>
+      <li>page, slide, and line fields left null</li>
+    </ul>
+    <p>A <code>HashSet</code> key <code>path:name</code> (the string <code>format!("{}:name", hit.path)</code>) stops the same path being added twice as a filename hit. Content hits use a different key: <code>path:page:slide:line</code>. So the same file can appear once as a content hit and once as a filename hit. That is what the code does today.</p>
+    <p>Content hits are pushed first. Filename hits are appended until the list length reaches the limit.</p>
+
+    <h2>Why the text is stored twice</h2>
+    <table>
+      <thead><tr><th></th><th><code>chunks</code></th><th><code>chunks_fts</code></th></tr></thead>
+      <tbody>
+        <tr><td>Purpose</td><td>Faithful text plus location, joined to <code>documents.id</code></td><td>Word index plus a copy of the fields needed to draw a hit</td></tr>
+        <tr><td>Used by</td><td><code>load_preview_chunks</code></td><td><code>search</code></td></tr>
+        <tr><td>Updated by</td><td><code>insert_chunk</code> after a delete by <code>document_id</code></td><td><code>insert_chunk</code> after a delete by <code>path</code></td></tr>
+      </tbody>
+    </table>
+    <p>They can drift if one insert succeeds and the next fails, because there is no transaction wrapping the pair. Preview would then show text that search cannot find, or the reverse.</p>
+    <p>FTS5 also supports an “external content” mode, where the FTS table does not store the text and instead reads it from <code>chunks</code>. This repo does not use that mode. It stores the text in both places. The benefit is simpler queries and working <code>snippet()</code>. The cost is disk space and the need to delete from both tables.</p>
+
+    <h2>What FTS will not find</h2>
+    <ul>
+      <li>Text that was never extracted. Scanned PDFs often have no text layer. The indexer stores a placeholder sentence with the file name, so the name can still match, and the placeholder words can match FTS.</li>
+      <li>Files outside Documents, Desktop, Downloads, and OneDrive, and files inside skipped folders such as <code>node_modules</code>, <code>Projects</code>, and <code>Programs</code>.</li>
+      <li>Extensions not in <code>INDEXABLE_EXTENSIONS</code>. Legacy <code>.ppt</code> and <code>.doc</code> are not extracted. <code>.ppt</code> returns an error string from <code>extract_chunks</code>, which becomes a placeholder chunk.</li>
+      <li>Files that have not been indexed since the FTS table was dropped by a version change.</li>
+      <li>A one-character query, for the FTS branch. The filename <code>LIKE</code> branch still sees the raw string.</li>
+      <li>Words only in the path, via FTS. Those depend on the <code>LIKE</code> branch.</li>
+    </ul>
+
+    <h2>A worked example</h2>
+    <p>File <code>C:\Users\HP\Desktop\bits.md</code>, contents:</p>
+    <pre>Line 1: Bit manipulation
+Line 2: packs flags into an integer.</pre>
+    <p>It is under 40 lines, so <code>chunk_plain_text</code> makes one chunk with <code>line_start = 1</code> and <code>line_end = 2</code>.</p>
+    <p>After insert, <code>chunks_fts</code> has one row. Tokens include stems of bit, manipulation, packs, flags, into, an, integer.</p>
+    <p>You type <code>flags</code>. <code>build_fts_query</code> returns <code>flags</code>. <code>MATCH</code> finds the row. <code>snippet</code> wraps <code>flags</code> in ⟦ ⟧. <code>hit_location</code> sees no page and no slide, sees start 1 and end 2, and returns the string <code>Lines 1–2</code>.</p>
+    <p>You type <code>bits.md</code>. Tokens are <code>bits</code> and <code>md</code> (the dot splits them). FTS looks for both stems in the content. The file name is UNINDEXED, so the name itself is not why FTS hits. The content might not contain “md”. The filename query uses the raw string <code>%bits.md%</code> against <code>documents.name</code>, which does match. You get a filename hit even when FTS misses.</p>
+
+    <footer class="page-foot"><a href="indexer.html">Next: every indexer function</a></footer>
+  </main>
+</body>
+</html>
