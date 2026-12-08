@@ -8,7 +8,7 @@ Hunch is submitted as an **EXE app**: the Store links to the installer hosted on
 |---|---|
 | Offline installer that bundles WebView2 | Done: `src-tauri/tauri.microsoftstore.conf.json`. The Release workflow uploads it as `Hunch_<version>_x64_offline-setup.exe`. |
 | Installs silently | Done: the NSIS installer supports `/S`. |
-| Publisher differs from the product name | Done: `bundle.publisher` is `Ayuussshhh`. Change it to your Partner Center publisher display name. |
+| Publisher differs from the product name | Done: `bundle.publisher` is `Keystones Lab`. Change it to your Partner Center publisher display name. |
 | Privacy policy URL | Done: the website's `/privacy` page. |
 | Versioned, permanent installer URL | Done: GitHub release asset URLs include the version. |
 | **Installer is code-signed** | **To do.** See step 3. |
@@ -22,7 +22,7 @@ Sign up at [Partner Center](https://partner.microsoft.com/dashboard/registration
 
 ### 2. App identifier
 
-Done: `identifier` is `io.github.ayuussshhh.hunch`. Windows uses it for the data folder, so don't change it after the first public release, or everyone's index will reset. Hunch imports the index from older builds (identifier `com.hp.files`) on first launch.
+Done: `identifier` is `com.keystoneslab.hunch`. Windows uses it for the data folder, so don't change it after the first public release, or everyone's index will reset. Hunch imports the index from older builds (identifier `com.hp.files`) on first launch.
 
 ### 3. Sign the installer
 
@@ -39,14 +39,14 @@ The Store requires EXE apps to update themselves. Add the [Tauri updater plugin]
 
 1. Generate a key pair once with `npm run tauri signer generate -- -w ~/.tauri/atlas.key`. Keep the private key secret and backed up. Losing it means installed copies can never update again.
 2. Add the private key and its password as the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-3. Put the public key in `plugins.updater.pubkey` in `tauri.conf.json`, set the endpoint to `https://github.com/Ayuussshhh/Hunch_working/releases/latest/download/latest.json`, and set `bundle.createUpdaterArtifacts` to `true`.
+3. Put the public key in `plugins.updater.pubkey` in `tauri.conf.json`, set the endpoint to `https://github.com/Keystones-Lab/hunch/releases/latest/download/latest.json`, and set `bundle.createUpdaterArtifacts` to `true`.
 4. Make the Release workflow also upload `latest.json` and the `.sig` files.
 
 ### 5. Submit
 
 In Partner Center:
 
-- **Package URL:** `https://github.com/Ayuussshhh/Hunch_working/releases/download/v<version>/Hunch_<version>_x64_offline-setup.exe`
+- **Package URL:** `https://github.com/Keystones-Lab/hunch/releases/download/v<version>/Hunch_<version>_x64_offline-setup.exe`
 - **Installer parameters:** `/S`
 - **Architecture:** x64
 - **Privacy policy:** your website's `/privacy` page

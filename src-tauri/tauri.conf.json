@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Hunch",
-  "version": "0.1.0",
-  "identifier": "io.github.ayuussshhh.hunch",
+  "version": "0.1.4",
+  "identifier": "com.keystoneslab.hunch",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -24,7 +24,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "publisher": "Ayuussshhh",
+    "publisher": "Keystones Lab",
     "shortDescription": "Search inside the files on your PC",
     "longDescription": "Hunch searches inside your documents, PDFs, slides, photos, audio and video by meaning and by exact words, using Google's EmbeddingGemma on your PC.",
     "copyright": "Copyright 2026 Hunch contributors",

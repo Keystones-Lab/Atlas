@@ -6,6 +6,8 @@ To release, run `node scripts/release.mjs <version>`. It turns **Unreleased** in
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-08
+
 ### Added
 - **Search by meaning** with Google's EmbeddingGemma 2, running entirely on your PC. "How do I fix a leaking sink" now finds a note that says "replace the worn washer".
 - **Hybrid search:** every query combines meaning search with exact keyword search, so names, error codes and invoice numbers still match word for word.
