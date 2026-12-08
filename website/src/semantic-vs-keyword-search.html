@@ -5,20 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Semantic Search vs Keyword Search (FTS): Which Finds Your Files? | Atlas</title>
   <meta name="description" content="Keyword search (SQLite FTS5, BM25) matches words. Semantic search with EmbeddingGemma matches meaning. Here is where each one wins, and why the best desktop search uses both.">
-  <link rel="canonical" href="https://ayuussshhh.github.io/Atlas_working/semantic-vs-keyword-search.html">
+  <link rel="canonical" href="{{SITE_URL}}/semantic-vs-keyword-search">
   <meta name="theme-color" content="#0f766e">
-  <link rel="icon" type="image/png" href="assets/logo.png">
+  {{SITE_VERIFICATION}}
+  <link rel="icon" type="image/png" href="/assets/logo.png">
   <meta property="og:type" content="article">
   <meta property="og:title" content="Semantic search vs keyword search: which finds your files?">
   <meta property="og:description" content="Where keyword search wins, where AI embeddings win, and why hybrid search beats both.">
-  <meta property="og:url" content="https://ayuussshhh.github.io/Atlas_working/semantic-vs-keyword-search.html">
-  <meta property="og:image" content="https://ayuussshhh.github.io/Atlas_working/assets/og.png">
+  <meta property="og:url" content="{{SITE_URL}}/semantic-vs-keyword-search">
+  <meta property="og:image" content="{{SITE_URL}}/assets/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/site.css">
-  <script src="assets/analytics.js" defer></script>
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -28,20 +29,21 @@
     "datePublished": "2026-12-08",
     "dateModified": "2026-12-08",
     "author": { "@type": "Organization", "name": "Atlas contributors" },
-    "image": "https://ayuussshhh.github.io/Atlas_working/assets/og.png",
-    "mainEntityOfPage": "https://ayuussshhh.github.io/Atlas_working/semantic-vs-keyword-search.html"
+    "image": "{{SITE_URL}}/assets/og.png",
+    "mainEntityOfPage": "{{SITE_URL}}/semantic-vs-keyword-search"
   }
   </script>
 </head>
 <body>
   <header class="site-header">
     <div class="wrap">
-      <a class="brand" href="./"><img src="assets/logo.png" alt="" width="32" height="32">Atlas</a>
+      <a class="brand" href="/"><img src="/assets/logo.png" alt="" width="32" height="32">Atlas</a>
       <nav aria-label="Main">
-        <a href="./#features">Features</a>
-        <a href="./#how">How it works</a>
-        <a href="./#faq">FAQ</a>
-        <a class="btn" href="https://github.com/Ayuussshhh/Atlas_working" data-track="github_click">GitHub</a>
+        <a href="/#features">Features</a>
+        <a href="/#how">How it works</a>
+        <a href="/#faq">FAQ</a>
+        <a href="/changelog">Changelog</a>
+        <a class="btn" href="{{GITHUB}}" data-track="github_click">GitHub</a>
       </nav>
     </div>
   </header>
@@ -91,8 +93,9 @@
       <h2>Try it</h2>
       <p>Atlas is free and open source for Windows 10 and 11. Index your folders once, then press <kbd>Ctrl</kbd> + <kbd>Win</kbd> + <kbd>Space</kbd> and type what you remember.</p>
       <div class="cta">
-        <a class="btn" href="https://github.com/Ayuussshhh/Atlas_working/releases/latest" data-track="download_click">Download Atlas</a>
-        <a class="btn btn-ghost" href="https://github.com/Ayuussshhh/Atlas_working" data-track="star_click">★ Star on GitHub</a>
+        <a class="btn" href="{{DOWNLOAD_URL}}" data-track="download_click">{{DOWNLOAD_TEXT}}</a>
+        {{STORE_BUTTON}}
+        <a class="btn btn-ghost" href="{{GITHUB}}" data-track="star_click">★ Star on GitHub</a>
       </div>
     </article>
   </main>
@@ -101,9 +104,9 @@
     <div class="wrap">
       <span>© 2026 Atlas contributors · Apache 2.0</span>
       <nav aria-label="Footer">
-        <a href="./">Home</a>
-        <a href="https://github.com/Ayuussshhh/Atlas_working">GitHub</a>
-        <a href="privacy.html">Privacy</a>
+        <a href="/">Home</a>
+        <a href="{{GITHUB}}">GitHub</a>
+        <a href="/privacy">Privacy</a>
       </nav>
     </div>
   </footer>

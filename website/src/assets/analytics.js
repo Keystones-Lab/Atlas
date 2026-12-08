@@ -1,10 +1,10 @@
 // Google Analytics 4 with a consent banner.
-// 1. Create a GA4 property and copy its Measurement ID (it starts with "G-").
-// 2. Paste it below. Until then nothing is loaded and no banner is shown.
-const GA_MEASUREMENT_ID = "G-XXXXXXXXXX";
+// The Measurement ID comes from the GA_MEASUREMENT_ID environment variable at
+// build time. Without it nothing is loaded and no banner is shown.
+const GA_MEASUREMENT_ID = "{{GA_MEASUREMENT_ID}}";
 
 (function () {
-  if (!/^G-[A-Z0-9]+$/.test(GA_MEASUREMENT_ID) || GA_MEASUREMENT_ID === "G-XXXXXXXXXX") return;
+  if (!/^G-[A-Z0-9]+$/.test(GA_MEASUREMENT_ID)) return;
 
   const KEY = "atlas-analytics-consent";
   window.dataLayer = window.dataLayer || [];
@@ -46,7 +46,7 @@ const GA_MEASUREMENT_ID = "G-XXXXXXXXXX";
   bar.setAttribute("role", "dialog");
   bar.setAttribute("aria-label", "Cookie consent");
   bar.innerHTML =
-    '<p>We use Google Analytics cookies to count visits to this website. The Atlas app itself sends nothing. <a href="privacy.html">Privacy</a></p>' +
+    '<p>We use Google Analytics cookies to count visits to this website. The Atlas app itself sends nothing. <a href="/privacy">Privacy</a></p>' +
     '<div><button type="button" data-choice="denied" class="btn btn-ghost">Decline</button>' +
     '<button type="button" data-choice="granted" class="btn">Accept</button></div>';
   bar.addEventListener("click", function (event) {

@@ -1,39 +1,66 @@
 # Atlas website
 
-Static site, no build step. `.github/workflows/pages.yml` deploys this folder to GitHub Pages on every push to `main` that touches `website/`.
+The marketing site for [Atlas](https://github.com/Ayuussshhh/Atlas_working), the private AI file search app for Windows. It is plain HTML and CSS. A small build script fills in the download link, version and changelog from the app's GitHub repository.
 
-Preview locally:
-
-```powershell
-npx serve website
+```
+src/          pages and assets; {{TOKENS}} are filled at build time
+build.mjs     src/ → dist/, plus the generated changelog page and sitemap
+vercel.json   clean URLs (/changelog, /privacy), caching and security headers
 ```
 
-## One-time setup
+## Run it locally
 
-1. **Turn on GitHub Pages.** Repository → Settings → Pages → Source: **GitHub Actions**. The site goes live at `https://ayuussshhh.github.io/Atlas_working/`.
-2. **Google Analytics 4.** Create a property at analytics.google.com → Admin → Data streams → Web, and copy the Measurement ID (`G-…`). Paste it into `GA_MEASUREMENT_ID` in `assets/analytics.js`. Analytics loads only after a visitor accepts the cookie banner. Clicks on elements with `data-track` are sent as events: `download_click`, `github_click` and `star_click`. Mark them as key events in GA4 to track conversions.
-3. **Google Search Console.** Add the site URL as a URL-prefix property and verify it. The easiest way is to paste the `<meta name="google-site-verification">` tag into the `<head>` of `index.html`. Then submit `sitemap.xml`.
-4. **Bing Webmaster Tools.** Import the site from Search Console. Bing also powers DuckDuckGo and ChatGPT search.
+```bash
+npm install
+npm run preview        # builds, then serves dist/ at http://localhost:3000
+```
 
-## Using a custom domain
+## Deploy on Vercel
 
-If you buy a domain such as `atlassearch.app`:
+1. Push this folder to its own GitHub repository, with these files at the root.
+2. On vercel.com: **Add New → Project**, then import that repository. `vercel.json` already sets the build command (`npm run build`) and the output folder (`dist`).
+3. In **Settings → Environment Variables**, add any of these. All are optional.
 
-1. Add a `website/CNAME` file containing the domain, and point the DNS at GitHub Pages.
-2. Replace `https://ayuussshhh.github.io/Atlas_working` with the new origin everywhere. Leave out the trailing slash, so the URLs that follow it keep their single `/`:
-   ```bash
-   grep -rl "ayuussshhh.github.io/Atlas_working" website | xargs sed -i "s#https://ayuussshhh.github.io/Atlas_working#https://atlassearch.app#g"
-   ```
-3. Replace `/Atlas_working/` with `/` in `404.html`.
+| Variable | What it does |
+|---|---|
+| `GA_MEASUREMENT_ID` | Google Analytics 4 ID (`G-…`). Analytics and its cookie banner only appear when this is set. |
+| `GOOGLE_SITE_VERIFICATION` | The `content` value of Search Console's HTML-tag verification. |
+| `MS_STORE_ID` | Microsoft Store product ID. Shows a "Get it from Microsoft" button once Atlas is live on the Store. |
+| `SITE_URL` | Only needed to override the domain used in canonical links and the sitemap. By default it uses Vercel's production domain (your custom domain once you add one). |
+| `GITHUB_TOKEN` | A read-only token. Only needed if builds hit GitHub's rate limit of 60 API calls an hour. |
 
-## Adding a page
+4. **Domains:** add your custom domain. Canonical links and the sitemap switch to it on the next deploy.
 
-Each new page needs its own `<title>`, `<meta name="description">`, `<link rel="canonical">` and Open Graph tags. Copy them from `semantic-vs-keyword-search.html`, add the page to `sitemap.xml`, and link to it from at least one existing page.
+## Keep it in sync with releases
 
-Pages worth writing next, aimed at what people actually search for:
+The page content updates on every build:
+
+- **The download button** links straight to the newest `Atlas_<version>_x64-setup.exe` on GitHub Releases. Until the first release exists, it links to the GitHub releases page.
+- **`/changelog`** is generated from `CHANGELOG.md` on the app's `main` branch. Each version links to its GitHub release.
+
+To rebuild automatically when a release is published:
+
+1. Vercel → this project → **Settings → Git → Deploy Hooks**. Create a hook for the `main` branch and copy its URL.
+2. In the **app** repository: **Settings → Secrets and variables → Actions**, add it as `VERCEL_DEPLOY_HOOK`. The app's `website-deploy.yml` workflow calls it whenever a release is published, edited or deleted.
+
+## SEO checklist
+
+1. **Google Search Console:** add the domain, verify it with `GOOGLE_SITE_VERIFICATION`, then submit `/sitemap.xml`.
+2. **Bing Webmaster Tools:** import the site from Search Console. Bing also powers DuckDuckGo and ChatGPT search.
+3. **GA4:** mark `download_click`, `store_click` and `github_click` as key events.
+
+### Adding a page
+
+Create `src/<name>.html`. It is served at `/<name>` and added to the sitemap automatically. Give it its own `<title>`, `<meta name="description">`, `<link rel="canonical" href="{{SITE_URL}}/<name>">` and Open Graph tags, copied from `src/semantic-vs-keyword-search.html`. Link to it from at least one existing page.
+
+These pages are worth writing next, aimed at what people search for:
 
 - "Windows Search not finding files" (fixes, then Atlas as the alternative)
 - "How to search inside PDF files on Windows"
 - "Everything vs Windows Search vs Atlas"
 - "Search photos by description on Windows"
 - "EmbeddingGemma tutorial: local semantic search in Rust and Python"
+
+### Available tokens
+
+`{{SITE_URL}}`, `{{GITHUB}}`, `{{DOWNLOAD_URL}}`, `{{DOWNLOAD_TEXT}}`, `{{VERSION_NOTE}}`, `{{STORE_BUTTON}}`, `{{SOFTWARE_VERSION_LD}}`, `{{SITE_VERIFICATION}}`, `{{GA_MEASUREMENT_ID}}`, `{{CHANGELOG}}`, `{{BUILD_DATE}}`. If a page uses an unknown token, the build fails.

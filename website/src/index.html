@@ -5,30 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Atlas – Private AI File Search for Windows | Find Files by Meaning</title>
   <meta name="description" content="Atlas is a free, open-source Windows app that searches inside your documents, PDFs, slides, images, audio and video by meaning. Powered by Google's EmbeddingGemma, it runs 100% on your PC.">
-  <link rel="canonical" href="https://ayuussshhh.github.io/Atlas_working/">
+  <link rel="canonical" href="{{SITE_URL}}/">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#0f766e">
-  <link rel="icon" type="image/png" href="assets/logo.png">
-  <link rel="apple-touch-icon" href="assets/logo.png">
+  {{SITE_VERIFICATION}}
+  <link rel="icon" type="image/png" href="/assets/logo.png">
+  <link rel="apple-touch-icon" href="/assets/logo.png">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Atlas">
   <meta property="og:title" content="Atlas – Find any file on your PC by what it means">
   <meta property="og:description" content="Free, open-source, private AI search for Windows. Search inside documents, PDFs, slides, images, audio and video. Nothing leaves your PC.">
-  <meta property="og:url" content="https://ayuussshhh.github.io/Atlas_working/">
-  <meta property="og:image" content="https://ayuussshhh.github.io/Atlas_working/assets/og.png">
+  <meta property="og:url" content="{{SITE_URL}}/">
+  <meta property="og:image" content="{{SITE_URL}}/assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Atlas – Find any file on your PC by what it means">
   <meta name="twitter:description" content="Free, open-source, private AI file search for Windows. Runs 100% on your PC.">
-  <meta name="twitter:image" content="https://ayuussshhh.github.io/Atlas_working/assets/og.png">
+  <meta name="twitter:image" content="{{SITE_URL}}/assets/og.png">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/site.css">
-  <script src="assets/analytics.js" defer></script>
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
 
   <script type="application/ld+json">
   {
@@ -38,12 +39,13 @@
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "Windows 10, Windows 11",
     "description": "Private, on-device AI file search for Windows. Finds documents, PDFs, slides, images, audio and video by meaning using Google's EmbeddingGemma, combined with keyword search.",
-    "url": "https://ayuussshhh.github.io/Atlas_working/",
-    "downloadUrl": "https://github.com/Ayuussshhh/Atlas_working/releases/latest",
+    "url": "{{SITE_URL}}/",
+    "downloadUrl": "{{DOWNLOAD_URL}}",
+    {{SOFTWARE_VERSION_LD}}
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "isAccessibleForFree": true,
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-    "codeRepository": "https://github.com/Ayuussshhh/Atlas_working"
+    "codeRepository": "{{GITHUB}}"
   }
   </script>
   <script type="application/ld+json">
@@ -68,13 +70,14 @@
 <body>
   <header class="site-header">
     <div class="wrap">
-      <a class="brand" href="./"><img src="assets/logo.png" alt="" width="32" height="32">Atlas</a>
+      <a class="brand" href="/"><img src="/assets/logo.png" alt="" width="32" height="32">Atlas</a>
       <nav aria-label="Main">
         <a href="#features">Features</a>
         <a href="#how">How it works</a>
-        <a href="semantic-vs-keyword-search.html">Why semantic search</a>
+        <a href="/semantic-vs-keyword-search">Why semantic search</a>
         <a href="#faq">FAQ</a>
-        <a class="btn" href="https://github.com/Ayuussshhh/Atlas_working" data-track="github_click">GitHub</a>
+        <a href="/changelog">Changelog</a>
+        <a class="btn" href="{{GITHUB}}" data-track="github_click">GitHub</a>
       </nav>
     </div>
   </header>
@@ -87,9 +90,11 @@
           <h1>Find any file by what it means, not what it's called.</h1>
           <p class="lede">Atlas searches inside your documents, PDFs, slides, images, audio and video using Google's EmbeddingGemma. It runs entirely on your PC, so your files never leave it.</p>
           <div class="cta">
-            <a class="btn" href="https://github.com/Ayuussshhh/Atlas_working/releases/latest" data-track="download_click">Download for Windows</a>
-            <a class="btn btn-ghost" href="https://github.com/Ayuussshhh/Atlas_working" data-track="star_click">★ Star on GitHub</a>
+            <a class="btn" href="{{DOWNLOAD_URL}}" data-track="download_click">{{DOWNLOAD_TEXT}}</a>
+            {{STORE_BUTTON}}
+            <a class="btn btn-ghost" href="{{GITHUB}}" data-track="star_click">★ Star on GitHub</a>
           </div>
+          <p class="fineprint">{{VERSION_NOTE}}</p>
           <p class="fineprint">Press <kbd>Ctrl</kbd> + <kbd>Win</kbd> + <kbd>Space</kbd> from anywhere to search.</p>
         </div>
 
@@ -138,7 +143,7 @@
             </tbody>
           </table>
         </div>
-        <p class="fineprint">Atlas combines both lists with Reciprocal Rank Fusion. <a href="semantic-vs-keyword-search.html">Read how semantic search compares with keyword search →</a></p>
+        <p class="fineprint">Atlas combines both lists with Reciprocal Rank Fusion. <a href="/semantic-vs-keyword-search">Read how semantic search compares with keyword search →</a></p>
       </div>
     </section>
 
@@ -148,11 +153,11 @@
           <h2>Get started in three steps.</h2>
         </div>
         <ol class="steps">
-          <li><h3>Install</h3><p>Download Atlas for Windows 10 or 11 from GitHub Releases.</p></li>
+          <li><h3>Install</h3><p>Download the installer for Windows 10 or 11 and run it.</p></li>
           <li><h3>Index</h3><p>Click <strong>Index this PC</strong>. Atlas reads Documents, Desktop, Downloads, OneDrive, Pictures, Music and Videos in the background.</p></li>
           <li><h3>Find</h3><p>Press <kbd>Ctrl</kbd> + <kbd>Win</kbd> + <kbd>Space</kbd> and type what you remember.</p></li>
         </ol>
-        <p class="fineprint">Building from source? Meaning search needs Python 3.12. See the <a href="https://github.com/Ayuussshhh/Atlas_working#set-up-local-semantic-search-on-windows">setup guide</a>.</p>
+        <p class="fineprint">Building from source? Meaning search needs Python 3.12. See the <a href="{{GITHUB}}#set-up-local-semantic-search-on-windows">setup guide</a>.</p>
       </div>
     </section>
 
@@ -164,7 +169,7 @@
         <details><summary>What file types can Atlas search?</summary><p>Text and code files, PDF, Word (.docx), PowerPoint (.pptx), images, audio (WAV, FLAC, MP3, OGG) and video. Files larger than 80 MB are skipped. Scanned, image-only PDFs are found by file name for now.</p></details>
         <details><summary>How is Atlas different from Windows Search?</summary><p>Windows Search mostly matches the words you type. Atlas also understands meaning, so searching for "fix a leaking sink" finds a note that says "replace the worn washer". It keeps exact keyword matching too, for codes, names and IDs.</p></details>
         <details><summary>Do I need a GPU?</summary><p>No. EmbeddingGemma is small enough to run on an ordinary laptop CPU. A GPU makes the first index faster.</p></details>
-        <details><summary>Can I help build it?</summary><p>Yes, please. Issues, ideas and pull requests are welcome on <a href="https://github.com/Ayuussshhh/Atlas_working" data-track="github_click">GitHub</a>.</p></details>
+        <details><summary>Can I help build it?</summary><p>Yes, please. Issues, ideas and pull requests are welcome on <a href="{{GITHUB}}" data-track="github_click">GitHub</a>.</p></details>
       </div>
     </section>
 
@@ -173,8 +178,9 @@
         <h2>Stop digging through folders.</h2>
         <p class="lede" style="margin-inline:auto">Free, private and open source.</p>
         <div class="cta" style="justify-content:center">
-          <a class="btn" href="https://github.com/Ayuussshhh/Atlas_working/releases/latest" data-track="download_click">Download for Windows</a>
-          <a class="btn btn-ghost" href="https://github.com/Ayuussshhh/Atlas_working" data-track="star_click">★ Star on GitHub</a>
+          <a class="btn" href="{{DOWNLOAD_URL}}" data-track="download_click">{{DOWNLOAD_TEXT}}</a>
+            {{STORE_BUTTON}}
+          <a class="btn btn-ghost" href="{{GITHUB}}" data-track="star_click">★ Star on GitHub</a>
         </div>
       </div>
     </section>
@@ -184,10 +190,11 @@
     <div class="wrap">
       <span>© 2026 Atlas contributors · Apache 2.0</span>
       <nav aria-label="Footer">
-        <a href="semantic-vs-keyword-search.html">Semantic vs keyword search</a>
-        <a href="https://github.com/Ayuussshhh/Atlas_working">GitHub</a>
-        <a href="https://github.com/Ayuussshhh/Atlas_working/issues">Report an issue</a>
-        <a href="privacy.html">Privacy</a>
+        <a href="/semantic-vs-keyword-search">Semantic vs keyword search</a>
+        <a href="/changelog">Changelog</a>
+        <a href="{{GITHUB}}">GitHub</a>
+        <a href="{{GITHUB}}/issues">Report an issue</a>
+        <a href="/privacy">Privacy</a>
       </nav>
     </div>
   </footer>

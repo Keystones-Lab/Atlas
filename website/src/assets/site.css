@@ -166,3 +166,14 @@ details p { color: var(--ink-2); margin: 12px 0 0; }
 /* Late overrides */
 .site-header nav a.btn, .site-header nav a.btn:hover { color: #fff; }
 .hero .wrap > * { min-width: 0; }
+
+/* Changelog */
+.release { border-top: 1px solid var(--line); padding-top: 32px; margin-top: 40px; }
+.release h2 { margin: 0 0 4px; font-size: 28px; }
+.release h2 a { color: inherit; text-decoration: none; }
+.release h2 a:hover { color: var(--signal); }
+.release .meta { font: 400 14px var(--mono); color: var(--muted); margin: 0 0 16px; }
+.release h3 { font-size: 15px; text-transform: uppercase; letter-spacing: .05em; color: var(--signal-strong); margin: 24px 0 8px; }
+.release ul { padding-left: 22px; }
+.release li { margin: 6px 0; color: var(--ink-2); }
+#upcoming { background: var(--tint); border: 1px dashed var(--line-strong, #8fbfb5); border-radius: var(--radius); padding: 24px; }
