@@ -10,6 +10,33 @@ static PROCESS: Mutex<Option<Worker>> = Mutex::new(None);
 /// True while a loaded worker is available. Search reads this so it never waits
 /// for the model to load: until then it answers from the keyword index alone.
 static READY: AtomicBool = AtomicBool::new(false);
+static LOADING: AtomicBool = AtomicBool::new(false);
+/// Why the last start failed, shown to the user until a start succeeds.
+static LAST_ERROR: Mutex<Option<String>> = Mutex::new(None);
+
+#[derive(serde::Serialize, Clone)]
+pub struct Status {
+    /// "idle" (not started), "loading", "ready" or "unavailable".
+    pub state: &'static str,
+    pub message: Option<String>,
+}
+
+pub fn status() -> Status {
+    let error = LAST_ERROR.lock().ok().and_then(|e| e.clone());
+    let state = if READY.load(Ordering::SeqCst) {
+        "ready"
+    } else if LOADING.load(Ordering::SeqCst) {
+        "loading"
+    } else if error.is_some() {
+        "unavailable"
+    } else {
+        "idle"
+    };
+    Status {
+        state,
+        message: if state == "unavailable" { error } else { None },
+    }
+}
 
 #[derive(Deserialize)]
 struct Reply {
@@ -96,7 +123,13 @@ fn worker_slot() -> Result<std::sync::MutexGuard<'static, Option<Worker>>, Strin
     let mut slot = PROCESS.lock().map_err(|e| e.to_string())?;
     if slot.is_none() {
         READY.store(false, Ordering::SeqCst);
-        *slot = Some(Worker::start()?);
+        LOADING.store(true, Ordering::SeqCst);
+        let started = Worker::start();
+        LOADING.store(false, Ordering::SeqCst);
+        if let Ok(mut last) = LAST_ERROR.lock() {
+            *last = started.as_ref().err().cloned();
+        }
+        *slot = Some(started?);
         READY.store(true, Ordering::SeqCst);
     }
     Ok(slot)

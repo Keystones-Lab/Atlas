@@ -51,6 +51,14 @@ export function useFileSearch(query: string, revision = 0) {
     };
   }, [key, revision]);
 
-  const visible = key && result?.key === key && result.revision === revision ? result : null;
-  return { hits: visible?.hits ?? [], searching: Boolean(key && !visible), error: visible?.error };
+  const fresh = key && result?.key === key && result.revision === revision ? result : null;
+  // While a new query runs, keep showing the previous results (marked stale)
+  // instead of flashing an empty list on every keystroke.
+  const shown = fresh ?? (key ? result : null);
+  return {
+    hits: shown?.hits ?? [],
+    searching: Boolean(key && !fresh),
+    stale: Boolean(key && !fresh && shown),
+    error: fresh?.error,
+  };
 }

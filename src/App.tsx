@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import SemanticChip from "./SemanticChip";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import "./App.css";
@@ -47,7 +48,16 @@ interface IndexDoneEvent {
   error: string | null;
 }
 
+function progressMessage(p: IndexProgress) {
+  if (p.phase === "scanning") return "Looking through your folders…";
+  if (p.phase === "loading_model") return "Starting the AI model. The first time can take a minute…";
+  const done = p.total ? ` · ${p.scanned.toLocaleString()} of ${p.total.toLocaleString()}` : "";
+  return `Reading files${done} · ${p.indexed} new · ${p.skipped} unchanged`;
+}
+
 interface IndexProgress {
+  phase: "scanning" | "loading_model" | "indexing";
+  total: number;
   indexed: number;
   skipped: number;
   scanned: number;
@@ -149,7 +159,8 @@ function App() {
   const [indexRoots, setIndexRoots] = useState<string[]>([]);
   const [revision, setRevision] = useState(0);
   const [query, setQuery] = useState("");
-  const { hits, searching, error: searchError } = useFileSearch(query, revision);
+  const { hits, searching, stale, error: searchError } = useFileSearch(query, revision);
+  const [progress, setProgress] = useState<IndexProgress | null>(null);
   const [clock, setClock] = useState(() => new Date());
   const [selectedPid, setSelectedPid] = useState<number | null>(null);
   const [mainTab, setMainTab] = useState<MainTab>("search");
@@ -271,15 +282,14 @@ function App() {
         void loadDocuments();
       }
       setIndexing(true);
-      const { indexed, skipped, scanned, current_path } = event.payload;
-      setIndexMessage(
-        `Updating… ${indexed} new · ${skipped} unchanged · ${scanned} scanned · ${current_path}`,
-      );
+      setProgress(event.payload);
+      setIndexMessage(progressMessage(event.payload));
     });
 
     const unlistenDone = listen<IndexDoneEvent>("index-done", async (event) => {
       if (cancelled) return;
       setIndexing(false);
+      setProgress(null);
       if (event.payload.ok) {
         setIndexRoots(event.payload.roots);
         const { indexed, skipped, scanned } = event.payload;
@@ -366,6 +376,7 @@ function App() {
             <kbd>Space</kbd>
           </button> */}
           <button className="btn-ghost" onClick={() => void invoke("quit_atlas")}>Quit Atlas</button>
+          <SemanticChip />
           <span className="status">
             <span className="status-dot" />
             Live
@@ -449,7 +460,21 @@ function App() {
                   ? "Update index"
                   : "Index this PC"}
             </button>
+            {indexing && progress ? (
+              <div
+                className={progress.total && progress.phase === "indexing" ? "progress" : "progress is-indeterminate"}
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={progress.total || undefined}
+                aria-valuenow={progress.total ? progress.scanned : undefined}
+              >
+                <span style={progress.total ? { width: `${Math.round((100 * progress.scanned) / progress.total)}%` } : undefined} />
+              </div>
+            ) : null}
             {indexMessage ? <p className="index-status">{indexMessage}</p> : null}
+            {indexing && progress?.current_path && progress.phase === "indexing" ? (
+              <p className="index-path" title={progress.current_path}>{progress.current_path}</p>
+            ) : null}
             <p className="index-meta">{documents.length}{hasMore ? "+" : ""} documents remembered</p>
             {indexRoots.length > 0 ? (
               <ul className="root-list">
@@ -553,7 +578,7 @@ function App() {
 
           <div className="table-wrap">
             {mainTab === "search" ? (
-              <ul className="hit-list">
+              <ul className={stale ? "hit-list is-stale" : "hit-list"} aria-busy={searching}>
                 {query.trim() === "" ? (
                   <li className="hit-empty">
                     <div className="empty-state">
@@ -566,7 +591,13 @@ function App() {
                       </p>
                     </div>
                   </li>
-                ) : hits.length === 0 && !searching ? (
+                ) : hits.length === 0 && searching ? (
+                  Array.from({ length: 4 }, (_, i) => (
+                  <li key={`skeleton-${i}`} className="skeleton-row" aria-hidden>
+                    <span /><span /><span />
+                  </li>
+                ))
+                ) : hits.length === 0 ? (
                   <li className="hit-empty">
                     <div className="empty-state">
                       <h3>{searchError ? "Search unavailable" : "No matches"}</h3>
