@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Changelog | Hunch</title>
+  <meta name="description" content="Every Hunch release: new features, improvements and fixes to the private AI file search app for Windows.">
+  <link rel="canonical" href="{{SITE_URL}}/changelog">
+  <meta name="theme-color" content="#ffffff">
+  {{SITE_VERIFICATION}}
+  <link rel="icon" href="/assets/hunch.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="What's new in Hunch">
+  <meta property="og:description" content="Release notes for Hunch, the private AI file search app for Windows.">
+  <meta property="og:url" content="{{SITE_URL}}/changelog">
+  <meta property="og:image" content="{{SITE_URL}}/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="alternate" type="application/atom+xml" title="Hunch releases" href="{{GITHUB}}/releases.atom">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+</head>
+<body>
+  <header class="nav">
+    <div class="container">
+      <a class="logo" href="/"><img src="/assets/hunch.svg" alt="" width="28" height="28">Hunch</a>
+      <nav class="nav-links" aria-label="Main">
+        <a class="hide-sm" href="/#features">Features</a>
+        <a href="/changelog">Changelog</a>
+        <a class="hide-sm" href="{{GITHUB}}" data-track="github_click">GitHub</a>
+        <a class="button button-primary button-small" href="{{DOWNLOAD_URL}}" data-track="download_click">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="narrow prose">
+      <h1>Changelog</h1>
+      <p class="lead">New features and fixes in every version of Hunch. Subscribe with the <a href="{{GITHUB}}/releases.atom">release feed</a>.</p>
+      <div class="cta-row">
+        <a class="button button-primary" href="{{DOWNLOAD_URL}}" data-track="download_click">{{DOWNLOAD_TEXT}}</a>
+        {{STORE_BUTTON}}
+      </div>
+      <p class="date">{{VERSION_NOTE}}</p>
+
+      {{CHANGELOG}}
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <a class="logo" href="/"><img src="/assets/hunch.svg" alt="" width="24" height="24">Hunch</a>
+      <nav aria-label="Footer">
+        <a href="/changelog">Changelog</a>
+        <a href="/semantic-vs-keyword-search">How search works</a>
+        <a href="/privacy">Privacy</a>
+        <a href="{{GITHUB}}">GitHub</a>
+        <a href="{{GITHUB}}/issues">Report a bug</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

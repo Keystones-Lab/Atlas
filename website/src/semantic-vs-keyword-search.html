@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Semantic Search vs Keyword Search (FTS): Which Finds Your Files? | Hunch</title>
+  <meta name="description" content="Keyword search (SQLite FTS5, BM25) matches words. Semantic search with EmbeddingGemma matches meaning. Here is where each one wins, and why the best desktop search uses both.">
+  <link rel="canonical" href="{{SITE_URL}}/semantic-vs-keyword-search">
+  <meta name="theme-color" content="#ffffff">
+  {{SITE_VERIFICATION}}
+  <link rel="icon" href="/assets/hunch.svg" type="image/svg+xml">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Semantic search vs keyword search: which finds your files?">
+  <meta property="og:description" content="Where keyword search wins, where AI embeddings win, and why hybrid search beats both.">
+  <meta property="og:url" content="{{SITE_URL}}/semantic-vs-keyword-search">
+  <meta property="og:image" content="{{SITE_URL}}/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Semantic search vs keyword search: which finds your files?",
+    "description": "Where keyword search (FTS5, BM25) wins, where EmbeddingGemma semantic search wins, and why hybrid search beats both.",
+    "datePublished": "2026-12-08",
+    "dateModified": "2026-12-08",
+    "author": { "@type": "Organization", "name": "Hunch contributors" },
+    "image": "{{SITE_URL}}/assets/og.png",
+    "mainEntityOfPage": "{{SITE_URL}}/semantic-vs-keyword-search"
+  }
+  </script>
+</head>
+<body>
+  <header class="nav">
+    <div class="container">
+      <a class="logo" href="/"><img src="/assets/hunch.svg" alt="" width="28" height="28">Hunch</a>
+      <nav class="nav-links" aria-label="Main">
+        <a class="hide-sm" href="/#features">Features</a>
+        <a href="/changelog">Changelog</a>
+        <a class="hide-sm" href="{{GITHUB}}" data-track="github_click">GitHub</a>
+        <a class="button button-primary button-small" href="{{DOWNLOAD_URL}}" data-track="download_click">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <article class="narrow prose">
+      <h1>Semantic search vs keyword search: which finds your files?</h1>
+      <p class="date">Updated 8 December 2026</p>
+
+      <p>You remember <em>what</em> a document said but not what you named it. Whether your computer can find it depends on which kind of search it runs. There are two kinds: <strong>keyword search</strong>, which matches the words you type, and <strong>semantic search</strong>, which matches what you mean.</p>
+
+      <p>Each one finds files the other misses. The best results come from running both and merging the two lists, which is what Hunch does.</p>
+
+      <h2>How keyword search works</h2>
+      <p>Keyword search builds an <em>inverted index</em>: a list of every word and the passages that contain it. Hunch uses SQLite's FTS5 engine for this. When you search, FTS5 looks up each word and ranks passages with <strong>BM25</strong>. BM25 scores a passage higher when your words appear in it often, and when those words are rare across your other files.</p>
+      <p>It is fast, needs no AI model and is precise. But it only knows letters, not meaning. Search for "car" and it will not find "vehicle". Search for "fix a leaking sink" and it will not find a note that says "replace the worn washer to stop a dripping tap", because the two share no words.</p>
+
+      <h2>How semantic search works</h2>
+      <p>Semantic search uses an <strong>embedding model</strong> to turn each passage into a list of numbers, called a vector, that captures its meaning. Passages about similar ideas land close together, even if they use different words. Your query is turned into a vector the same way, and the closest passages are returned. Closeness is measured with cosine similarity.</p>
+      <p>Hunch uses <strong>EmbeddingGemma</strong>, Google's open embedding model built from Gemma. It is small enough to run on a normal laptop with no internet connection. It also places images, audio and video in the same space as text. That is why you can type "a red car at the beach" and find a photo.</p>
+
+      <h2>Where each one wins</h2>
+      <div class="table-scroll">
+        <table class="compare">
+          <thead><tr><th>You search for…</th><th>Keyword (FTS5)</th><th>Semantic (EmbeddingGemma)</th></tr></thead>
+          <tbody>
+            <tr><td>"fix a leaking sink" (note says "replace the washer")</td><td>Misses it</td><td><strong>Finds it</strong></td></tr>
+            <tr><td>"budget meeting notes" (file is <code>Q3-final-v2.pptx</code>)</td><td>Only if the words appear</td><td><strong>Finds it</strong></td></tr>
+            <tr><td>A typo: "recieve paymnet"</td><td>Misses it</td><td><strong>Usually finds it</strong></td></tr>
+            <tr><td>"sunset photo from the beach"</td><td>File name only</td><td><strong>Finds the image</strong></td></tr>
+            <tr><td>An error code: <code>ERR_4021</code></td><td><strong>Exact hit</strong></td><td>Often ranks it low</td></tr>
+            <tr><td>An invoice number: <code>INV-2291</code></td><td><strong>Exact hit</strong></td><td>May return similar invoices first</td></tr>
+            <tr><td>A function name: <code>parse_config</code></td><td><strong>Exact hit</strong></td><td>Finds related code, not always that one</td></tr>
+            <tr><td>Works with no AI model installed</td><td><strong>Yes</strong></td><td>No</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Embeddings are better at ideas. Keywords are better at identifiers: names, codes, numbers and rare words where the exact letters matter. An embedding model compresses meaning, and an arbitrary string like <code>INV-2291</code> has very little meaning to compress.</p>
+
+      <h2>Why the best search uses both</h2>
+      <p>Hunch runs both searches for every query and merges the two ranked lists with <strong>Reciprocal Rank Fusion</strong> (RRF). Each passage scores <code>1 / (60 + rank)</code> in every list it appears in, and the scores are added up. A passage near the top of both lists beats one that tops only a single list. RRF needs no tuning, because it uses rank positions rather than raw scores, which are not comparable between BM25 and cosine similarity.</p>
+      <p>Most current search systems combine the two in some way, usually called hybrid search, because each covers the other's blind spots. It also makes Hunch sturdier. Keyword search is always available, so if the AI model is still loading or not installed, you still get results.</p>
+
+      <h2>Is semantic search private?</h2>
+      <p>It depends on where the model runs. Many "AI search" tools send your files to a cloud service to compute embeddings. Hunch runs EmbeddingGemma locally through a small Python process on your own PC. Your files, the index and your queries stay on your machine.</p>
+
+      <h2>Try it</h2>
+      <p>Hunch is free and open source for Windows 10 and 11. Index your folders once, then press <kbd>Ctrl</kbd> + <kbd>Win</kbd> + <kbd>Space</kbd> and type what you remember.</p>
+      <div class="cta-row">
+        <a class="button button-primary" href="{{DOWNLOAD_URL}}" data-track="download_click">{{DOWNLOAD_TEXT}}</a>
+        {{STORE_BUTTON}}
+        <a class="button button-secondary" href="{{GITHUB}}" data-track="star_click">Star on GitHub</a>
+      </div>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <a class="logo" href="/"><img src="/assets/hunch.svg" alt="" width="24" height="24">Hunch</a>
+      <nav aria-label="Footer">
+        <a href="/changelog">Changelog</a>
+        <a href="/semantic-vs-keyword-search">How search works</a>
+        <a href="/privacy">Privacy</a>
+        <a href="{{GITHUB}}">GitHub</a>
+        <a href="{{GITHUB}}/issues">Report a bug</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
