@@ -52,7 +52,7 @@ function progressMessage(p: IndexProgress) {
   if (p.phase === "scanning") return "Looking through your folders…";
   if (p.phase === "loading_model") return "Starting the AI model. The first time can take a minute…";
   const done = p.total ? ` · ${p.scanned.toLocaleString()} of ${p.total.toLocaleString()}` : "";
-  return `Reading files${done} · ${p.indexed} new · ${p.skipped} unchanged`;
+  return `Reading files${done} · ${p.indexed.toLocaleString()} new · ${p.skipped.toLocaleString()} unchanged`;
 }
 
 interface IndexProgress {
