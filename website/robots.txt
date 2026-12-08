@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ayuussshhh.github.io/Atlas_working/sitemap.xml
