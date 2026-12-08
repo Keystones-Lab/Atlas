@@ -14,7 +14,7 @@ To release, run `node scripts/release.mjs <version>`. It turns **Unreleased** in
 - Indexing shows a real progress bar, with clear steps: looking through folders, starting the AI model, reading files.
 
 ### Changed
-- The app is now called **Hunch** (it was Hunch), including the installer. Your existing index is imported on first launch.
+- The app is now called **Hunch** (it was Atlas), including the installer. Your existing index is imported on first launch.
 - Your index is stored in your Windows app data folder instead of next to the app. An older index is imported on first launch.
 - Results stay on screen while a new search runs, instead of flashing empty.
 - Closing the dashboard minimizes it, so Spotlight keeps working. Use **Quit Hunch** to exit.
