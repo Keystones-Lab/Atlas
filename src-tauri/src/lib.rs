@@ -304,6 +304,12 @@ fn hide_spotlight(app: tauri::AppHandle) {
     hide_spotlight_window(&app);
 }
 
+/// Meaning-search readiness, polled by the UI while the model loads.
+#[tauri::command]
+fn semantic_status() -> embeddings::Status {
+    embeddings::status()
+}
+
 #[tauri::command]
 fn quit_atlas(app: tauri::AppHandle) {
     app.exit(0);
@@ -414,6 +420,7 @@ pub fn run() {
             open_path,
             open_spotlight_window,
             hide_spotlight,
+            semantic_status,
             quit_atlas
         ])
         .run(tauri::generate_context!())

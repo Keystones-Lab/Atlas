@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import SemanticChip from "./SemanticChip";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import "./App.css";
@@ -75,7 +76,7 @@ function highlightPreview(content: string, query: string) {
 export default function SpotlightWindow() {
   const [query, setQuery] = useState("");
   const [revision, setRevision] = useState(0);
-  const { hits, searching, error } = useFileSearch(query, revision);
+  const { hits, searching, stale, error } = useFileSearch(query, revision);
   const [active, setActive] = useState(0);
   const [loaded, setLoaded] = useState<{ hit: SearchHit; data?: FilePreview; error?: string } | null>(null);
   const activeHit = hits[active];
@@ -201,16 +202,25 @@ export default function SpotlightWindow() {
               autoComplete="off"
               autoFocus
             />
-            <span className="spotlight-hint">{searching ? "…" : "Esc"}</span>
+            <span className="spotlight-status">
+              <SemanticChip />
+              {searching ? <span className="spinner" aria-label="Searching" /> : <span className="spotlight-hint">Esc</span>}
+            </span>
           </div>
 
           <div className="spotlight-body">
-            <ul className="spotlight-results">
+            <ul className={stale ? "spotlight-results is-stale" : "spotlight-results"} aria-busy={searching}>
               {query.trim() === "" ? (
                 <li className="spotlight-empty">
                   Type a phrase you remember — content search, not just filenames.
                 </li>
-              ) : hits.length === 0 && !searching ? (
+              ) : hits.length === 0 && searching ? (
+                Array.from({ length: 4 }, (_, i) => (
+                  <li key={`skeleton-${i}`} className="skeleton-row" aria-hidden>
+                    <span /><span /><span />
+                  </li>
+                ))
+              ) : hits.length === 0 ? (
                 <li className="spotlight-empty">
                   {error || "No matches. Run Update index from Atlas first."}
                 </li>

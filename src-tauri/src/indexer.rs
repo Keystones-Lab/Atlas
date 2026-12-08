@@ -110,9 +110,13 @@ pub struct IndexReport {
 
 #[derive(Debug, Serialize, Clone)]
 pub struct IndexProgress {
+    /// "scanning" (listing folders), "loading_model" or "indexing".
+    pub phase: &'static str,
     pub indexed: usize,
     pub skipped: usize,
     pub scanned: usize,
+    /// Files found by the folder scan; 0 while still scanning.
+    pub total: usize,
     pub current_path: String,
 }
 
@@ -611,75 +615,85 @@ where
     let mut indexed = 0usize;
     let mut skipped = 0usize;
     let mut scanned = 0usize;
-    let mut seen = std::collections::HashSet::new();
 
+    // List every folder first so progress has a real total.
+    let mut seen = std::collections::HashSet::new();
+    let mut paths = Vec::new();
     for root in &roots {
         let root_str = root.to_string_lossy();
-        println!("Scanning root: {root_str}");
-        let paths = list_text_files(&root_str)?;
-        for path in paths {
-            if !seen.insert(path.clone()) {
-                continue;
+        on_progress(IndexProgress {
+            phase: "scanning",
+            indexed,
+            skipped,
+            scanned,
+            total: 0,
+            current_path: root_str.to_string(),
+        });
+        for path in list_text_files(&root_str)? {
+            if seen.insert(path.clone()) {
+                paths.push(path);
             }
-            scanned += 1;
-            let doc = match path_to_document(&path) {
-                Ok(d) => d,
-                Err(_) => continue,
-            };
+        }
+    }
+    let total = paths.len();
 
-            // Skip unchanged files (same size + mtime fingerprint). A file indexed
-            // without the model is stored under a lexical fingerprint, so it is
-            // embedded on a later run once the model is available.
-            let stored = stored_hash(conn, &doc.path).ok().flatten();
-            let unchanged = |semantic: Option<bool>| match (&stored, semantic) {
-                (Some(old), Some(false)) => *old == lexical_fingerprint(&doc.hash),
-                (Some(old), _) => *old == doc.hash,
-                (None, _) => false,
-            };
-            if !unchanged(semantic) && semantic.is_none() {
-                on_progress(IndexProgress {
-                    indexed,
-                    skipped,
-                    scanned,
-                    current_path: "Loading EmbeddingGemma 2".into(),
-                });
-                semantic = Some(match embeddings::ensure_ready() {
-                    Ok(()) => true,
-                    Err(error) => {
-                        notice = Some(format!(
-                            "EmbeddingGemma 2 is unavailable, so files were indexed for keyword search only. {error}"
-                        ));
-                        false
-                    }
-                });
-            }
-            if unchanged(semantic) {
-                skipped += 1;
-                if scanned % 25 == 0 {
-                    on_progress(IndexProgress {
-                        indexed,
-                        skipped,
-                        scanned,
-                        current_path: path.clone(),
-                    });
-                }
-                continue;
-            }
+    // Report at most ~8 times a second, so a fast run of unchanged files does
+    // not flood the UI and a run of failing files still shows movement.
+    let mut last_report: Option<std::time::Instant> = None;
+    let mut report = |phase: &'static str, indexed, skipped, scanned, path: &str, force: bool| {
+        if force || last_report.is_none_or(|t| t.elapsed().as_millis() >= 120) {
+            last_report = Some(std::time::Instant::now());
+            on_progress(IndexProgress {
+                phase,
+                indexed,
+                skipped,
+                scanned,
+                total,
+                current_path: path.to_string(),
+            });
+        }
+    };
 
-            match index_document_content(conn, &doc, semantic == Some(true)) {
-                Ok(()) => indexed += 1,
+    for path in paths {
+        scanned += 1;
+        let doc = match path_to_document(&path) {
+            Ok(d) => d,
+            Err(_) => continue,
+        };
+
+        // Skip unchanged files (same size + mtime fingerprint). A file indexed
+        // without the model is stored under a lexical fingerprint, so it is
+        // embedded on a later run once the model is available.
+        let stored = stored_hash(conn, &doc.path).ok().flatten();
+        let unchanged = |semantic: Option<bool>| match (&stored, semantic) {
+            (Some(old), Some(false)) => *old == lexical_fingerprint(&doc.hash),
+            (Some(old), _) => *old == doc.hash,
+            (None, _) => false,
+        };
+        if !unchanged(semantic) && semantic.is_none() {
+            report("loading_model", indexed, skipped, scanned, "", true);
+            semantic = Some(match embeddings::ensure_ready() {
+                Ok(()) => true,
                 Err(error) => {
-                    failed += 1;
-                    first_error.get_or_insert_with(|| format!("{}: {error}", doc.name));
+                    notice = Some(format!(
+                        "EmbeddingGemma 2 is unavailable, so files were indexed for keyword search only. {error}"
+                    ));
+                    false
                 }
-            }
-            if indexed % 3 == 0 || indexed == 1 {
-                on_progress(IndexProgress {
-                    indexed,
-                    skipped,
-                    scanned,
-                    current_path: path.clone(),
-                });
+            });
+        }
+        if unchanged(semantic) {
+            skipped += 1;
+            report("indexing", indexed, skipped, scanned, &path, false);
+            continue;
+        }
+
+        report("indexing", indexed, skipped, scanned, &path, false);
+        match index_document_content(conn, &doc, semantic == Some(true)) {
+            Ok(()) => indexed += 1,
+            Err(error) => {
+                failed += 1;
+                first_error.get_or_insert_with(|| format!("{}: {error}", doc.name));
             }
         }
     }

@@ -1224,3 +1224,90 @@ body.spotlight-root::before {
     max-height: 200px;
   }
 }
+
+/* ---------- Loading states ---------- */
+.semantic-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink-2);
+  font: 500 11px var(--sans);
+  white-space: nowrap;
+  cursor: default;
+}
+.semantic-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.semantic-chip.is-ready .semantic-dot { background: var(--ok); }
+.semantic-chip.is-loading .semantic-dot { background: var(--signal); animation: pulse 1.1s ease-in-out infinite; }
+.semantic-chip.is-unavailable { color: var(--warn); border-color: #f3d3a8; }
+.semantic-chip.is-unavailable .semantic-dot { background: var(--warn); }
+
+.spotlight-status { display: inline-flex; align-items: center; gap: 10px; }
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--track);
+  border-top-color: var(--signal);
+  animation: spin 0.7s linear infinite;
+}
+
+.is-stale { opacity: 0.55; transition: opacity 0.15s; }
+
+.skeleton-row {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+}
+.skeleton-row span {
+  display: block;
+  height: 10px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--track) 25%, var(--surface) 50%, var(--track) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+.skeleton-row span:nth-child(1) { width: 38%; height: 12px; }
+.skeleton-row span:nth-child(2) { width: 88%; }
+.skeleton-row span:nth-child(3) { width: 62%; }
+
+.progress {
+  position: relative;
+  height: 6px;
+  margin-top: 12px;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: hidden;
+}
+.progress > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--signal);
+  transition: width 0.25s ease-out;
+}
+.progress.is-indeterminate > span { width: 35%; animation: slide 1.2s ease-in-out infinite; }
+
+.index-path {
+  margin: 4px 0 0;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { 50% { opacity: 0.3; } }
+@keyframes shimmer { to { background-position: -200% 0; } }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner, .skeleton-row span, .semantic-chip.is-loading .semantic-dot, .progress.is-indeterminate > span { animation: none; }
+}
