@@ -1,6 +1,6 @@
-# Contributing to Atlas
+# Contributing to Hunch
 
-Thanks for helping. Atlas is a Tauri 2 app: a Rust backend in `src-tauri/`, a React + TypeScript frontend in `src/`, and a small Python worker that runs EmbeddingGemma for meaning search.
+Thanks for helping. Hunch is a Tauri 2 app: a Rust backend in `src-tauri/`, a React + TypeScript frontend in `src/`, and a small Python worker that runs EmbeddingGemma for meaning search.
 
 ## Get it running
 
@@ -52,4 +52,4 @@ Look for the `good first issue` label. Some areas where help is especially welco
 
 ## Ground rules
 
-Be kind and assume good intent. Atlas promises that users' files never leave their PC: changes that send file contents, paths or searches over the network will not be merged.
+Be kind and assume good intent. Hunch promises that users' files never leave their PC: changes that send file contents, paths or searches over the network will not be merged.

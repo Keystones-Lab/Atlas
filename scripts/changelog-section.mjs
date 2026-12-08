@@ -26,6 +26,6 @@ console.log(`${notes}
 
 ---
 
-**Install:** download \`Atlas_${version}_x64-setup.exe\` below and run it. Keyword search works straight away. To turn on AI meaning search, follow the [setup guide](https://github.com/Ayuussshhh/Atlas_working#set-up-local-semantic-search-on-windows).
+**Install:** download \`Hunch_${version}_x64-setup.exe\` below and run it. Keyword search works straight away. To turn on AI meaning search, follow the [setup guide](https://github.com/Ayuussshhh/Hunch_working#set-up-local-semantic-search-on-windows).
 
-\`Atlas_${version}_x64_offline-setup.exe\` includes WebView2 for PCs without internet access, and is the Microsoft Store build.`);
+\`Hunch_${version}_x64_offline-setup.exe\` includes WebView2 for PCs without internet access, and is the Microsoft Store build.`);

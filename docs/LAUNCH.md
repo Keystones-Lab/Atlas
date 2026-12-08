@@ -1,4 +1,4 @@
-# Atlas launch plan
+# Hunch launch plan
 
 The goal is GitHub stars, downloads and contributors. The plan follows three rules:
 
@@ -29,7 +29,7 @@ Record real screens with OBS at 1080p, then make a 16:9 version and a vertical 9
 |---|---|---|
 | 0–3s | Messy Downloads folder, scrolling forever | "I know I saved it… somewhere." |
 | 3–7s | Windows Search: "leaking sink" → no results | "Windows Search only matches words." |
-| 7–14s | Press Ctrl+Win+Space, type "how do I fix a leaking sink" → **Home repairs.docx, page 2: "replace the worn washer"** | "Atlas searches by *meaning*." |
+| 7–14s | Press Ctrl+Win+Space, type "how do I fix a leaking sink" → **Home repairs.docx, page 2: "replace the worn washer"** | "Hunch searches by *meaning*." |
 | 14–20s | Type "beach sunset" → a photo; "guitar riff" → a voice memo | "Photos. Audio. Video. Not just text." |
 | 20–25s | Type `ERR_4021` → the exact log line, highlighted | "And exact matches when you need them." |
 | 25–30s | Wi-Fi off icon, then the GitHub page | "100% on your PC. Free and open source. Link in bio." |
@@ -51,14 +51,14 @@ Post one channel per day so you can reply to every comment. Write each post in t
 
 | Day | Channel | Angle |
 |---|---|---|
-| Mon | **Show HN**: "Show HN: Atlas – private semantic file search for Windows (EmbeddingGemma + SQLite FTS5)" | Technical: hybrid search, RRF, local model |
+| Mon | **Show HN**: "Show HN: Hunch – private semantic file search for Windows (EmbeddingGemma + SQLite FTS5)" | Technical: hybrid search, RRF, local model |
 | Tue | r/LocalLLaMA | Running EmbeddingGemma locally for multimodal search |
 | Wed | r/rust and r/tauri | Building it in Rust and Tauri |
 | Thu | r/Windows11, r/software, r/opensource | "Windows Search alternative that understands meaning" |
 | Fri | X / LinkedIn thread with the 30s video; tag @GoogleDeepMind and @googledevs (the Gemma team shares community projects) | Gemma showcase |
 | Later | Product Hunt (Tuesday–Thursday), AlternativeTo listing (as an alternative to Everything / Windows Search), dev.to and Hashnode article re-using the website article | Long tail and SEO |
 
-Also submit Atlas to the `awesome-tauri`, `awesome-rust`, `awesome-selfhosted`-style and `awesome-gemma` lists.
+Also submit Hunch to the `awesome-tauri`, `awesome-rust`, `awesome-selfhosted`-style and `awesome-gemma` lists.
 
 ## What to measure
 

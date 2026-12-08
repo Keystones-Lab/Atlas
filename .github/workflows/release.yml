@@ -48,7 +48,7 @@ jobs:
         run: |
           v="${GITHUB_REF_NAME#v}"
           npm run tauri bundle -- --bundles nsis --config src-tauri/tauri.microsoftstore.conf.json
-          cp "src-tauri/target/release/bundle/nsis/Atlas_${v}_x64-setup.exe" "out/Atlas_${v}_x64_offline-setup.exe"
+          cp "src-tauri/target/release/bundle/nsis/Hunch_${v}_x64-setup.exe" "out/Hunch_${v}_x64_offline-setup.exe"
 
       - name: Create draft release
         env:
@@ -56,4 +56,4 @@ jobs:
         run: |
           ls -la out
           gh release create "$GITHUB_REF_NAME" out/* --draft \
-            --title "Atlas $GITHUB_REF_NAME" --notes-file release-notes.md
+            --title "Hunch $GITHUB_REF_NAME" --notes-file release-notes.md

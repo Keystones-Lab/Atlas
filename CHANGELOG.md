@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Atlas are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Atlas uses [Semantic Versioning](https://semver.org/).
+All notable changes to Hunch are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Hunch uses [Semantic Versioning](https://semver.org/).
 
 To release, run `node scripts/release.mjs <version>`. It turns **Unreleased** into that version with today's date. The Release workflow copies that section into the GitHub release, and the website's changelog page shows it.
 
@@ -14,10 +14,10 @@ To release, run `node scripts/release.mjs <version>`. It turns **Unreleased** in
 - Indexing shows a real progress bar, with clear steps: looking through folders, starting the AI model, reading files.
 
 ### Changed
-- The app is now called **Atlas** everywhere, including the installer.
+- The app is now called **Hunch** (it was Hunch), including the installer. Your existing index is imported on first launch.
 - Your index is stored in your Windows app data folder instead of next to the app. An older index is imported on first launch.
 - Results stay on screen while a new search runs, instead of flashing empty.
-- Closing the dashboard minimizes it, so Spotlight keeps working. Use **Quit Atlas** to exit.
+- Closing the dashboard minimizes it, so Spotlight keeps working. Use **Quit Hunch** to exit.
 
 ### Fixed
 - Search keeps working with keyword results when the AI model is missing or still loading, instead of showing an error.
