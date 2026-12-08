@@ -3,17 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import "./App.css";
 
-interface SearchHit {
-  path: string;
-  name: string;
-  snippet: string;
-  line_start: number | null;
-  line_end: number | null;
-  page_number: number | null;
-  slide_number: number | null;
-  file_type: string;
-  location: string;
-}
+import { useFileSearch, type SearchHit } from "./useFileSearch";
 
 interface FilePreview {
   path: string;
@@ -81,87 +71,21 @@ function highlightPreview(content: string, query: string) {
   );
 }
 
-function hitToQuickPreview(hit: SearchHit, query: string): FilePreview {
-  return {
-    path: hit.path,
-    name: hit.name,
-    file_type: hit.file_type,
-    size: 0,
-    line_start: hit.line_start,
-    line_end: hit.line_end,
-    page_number: hit.page_number,
-    slide_number: hit.slide_number,
-    location: hit.location,
-    content: hit.snippet.replace(/⟦|⟧/g, ""),
-    query,
-  };
-}
-
 /** Standalone Wispr-style overlay window — does not raise the main Atlas UI. */
 export default function SpotlightWindow() {
   const [query, setQuery] = useState("");
-  const [hits, setHits] = useState<SearchHit[]>([]);
+  const [revision, setRevision] = useState(0);
+  const { hits, searching, error } = useFileSearch(query, revision);
   const [active, setActive] = useState(0);
-  const [searching, setSearching] = useState(false);
-  const [preview, setPreview] = useState<FilePreview | null>(null);
+  const [loaded, setLoaded] = useState<{ hit: SearchHit; data?: FilePreview; error?: string } | null>(null);
+  const activeHit = hits[active];
+  const preview = activeHit && loaded?.hit === activeHit ? loaded.data : null;
   const inputRef = useRef<HTMLInputElement>(null);
-  const searchSeq = useRef(0);
-  const previewSeq = useRef(0);
-
   async function hide() {
     try {
       await invoke("hide_spotlight");
     } catch (error) {
       console.error(error);
-    }
-  }
-
-  async function runSearch(next: string) {
-    const trimmed = next.trim();
-    const seq = ++searchSeq.current;
-    if (!trimmed) {
-      setHits([]);
-      setActive(0);
-      setPreview(null);
-      setSearching(false);
-      return;
-    }
-    setSearching(true);
-    try {
-      const rows = await invoke<SearchHit[]>("search_files", { query: trimmed });
-      if (seq !== searchSeq.current) return; // stale response
-      setHits(rows);
-      setActive(0);
-    } catch (error) {
-      console.error(error);
-      if (seq !== searchSeq.current) return;
-      setHits([]);
-    } finally {
-      if (seq === searchSeq.current) setSearching(false);
-    }
-  }
-
-  async function loadPreview(hit: SearchHit | undefined, q: string) {
-    if (!hit) {
-      setPreview(null);
-      return;
-    }
-    // Instant preview from search snippet — never block typing on disk I/O.
-    setPreview(hitToQuickPreview(hit, q));
-    const seq = ++previewSeq.current;
-    try {
-      const data = await invoke<FilePreview>("preview_file", {
-        path: hit.path,
-        lineStart: hit.line_start,
-        lineEnd: hit.line_end,
-        pageNumber: hit.page_number,
-        slideNumber: hit.slide_number,
-        query: q,
-      });
-      if (seq !== previewSeq.current) return;
-      setPreview(data);
-    } catch {
-      // keep quick preview
     }
   }
 
@@ -183,6 +107,8 @@ export default function SpotlightWindow() {
     window.setTimeout(() => inputRef.current?.focus(), 40);
 
     const unlisten = listen("spotlight-shown", () => {
+      setActive(0);
+      setRevision(r => r + 1);
       window.setTimeout(() => inputRef.current?.focus(), 40);
     });
 
@@ -194,17 +120,21 @@ export default function SpotlightWindow() {
   }, []);
 
   useEffect(() => {
-    const t = window.setTimeout(() => void runSearch(query), 220);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
-
-  useEffect(() => {
-    const hit = hits[active];
-    const t = window.setTimeout(() => void loadPreview(hit, query), 80);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hits, active]);
+    if (!activeHit) return;
+    let current = true;
+    const timer = window.setTimeout(() => {
+      void invoke<FilePreview>("preview_file", {
+        path: activeHit.path, chunkId: activeHit.chunk_id,
+        lineStart: activeHit.line_start, lineEnd: activeHit.line_end,
+        pageNumber: activeHit.page_number, slideNumber: activeHit.slide_number, query,
+      }).then(data => {
+        if (current) setLoaded({ hit: activeHit, data });
+      }).catch(error => {
+        if (current) setLoaded({ hit: activeHit, error: String(error) });
+      });
+    }, 80);
+    return () => { current = false; window.clearTimeout(timer); };
+  }, [activeHit, query]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -232,7 +162,6 @@ export default function SpotlightWindow() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [hits, active]);
 
-  const activeHit = hits[active];
   const isDocumentPreview =
     preview &&
     /^(pdf|docx?|pptx?|txt|md|markdown)$/i.test(preview.file_type);
@@ -267,7 +196,7 @@ export default function SpotlightWindow() {
               ref={inputRef}
               type="search"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => { setActive(0); setQuery(e.target.value); }}
               placeholder="Search inside your files…"
               autoComplete="off"
               autoFocus
@@ -283,7 +212,7 @@ export default function SpotlightWindow() {
                 </li>
               ) : hits.length === 0 && !searching ? (
                 <li className="spotlight-empty">
-                  No matches. Run Index / Update index from Atlas first.
+                  {error || "No matches. Run Update index from Atlas first."}
                 </li>
               ) : (
                 hits.map((hit, index) => (
@@ -352,7 +281,7 @@ export default function SpotlightWindow() {
                 </div>
               ) : (
                 <div className="preview-empty">
-                  <p>Select a result to preview</p>
+                  <p>{activeHit ? (loaded?.hit === activeHit && loaded.error) || "Loading preview…" : "Select a result to preview"}</p>
                 </div>
               )}
             </aside>

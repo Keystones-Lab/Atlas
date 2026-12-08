@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Atlas guide — Rust shell</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <p class="brand">Atlas guide <span>lib.rs and main.rs</span></p>
+    <nav class="pages">
+      <a href="index.html">Start</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="ipc.html">Invoke and events</a>
+      <a href="frontend.html">UI and interfaces</a>
+      <a href="rust-shell.html" aria-current="page">Rust shell</a>
+      <a href="database.html">SQLite</a>
+      <a href="fts.html">FTS</a>
+      <a href="indexer.html">Indexer functions</a>
+      <a href="activity.html">Activity</a>
+      <a href="journeys.html">Data journeys</a>
+      <a href="extending.html">Upgrade and reuse</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <h1>The Rust shell</h1>
+    <p class="lede"><code>main.rs</code> starts the process. <code>lib.rs</code> builds the app, owns shared state, and exposes commands. The heavy work is delegated. This page is every function in those two files.</p>
+
+    <h2><code>main.rs</code></h2>
+    <div class="fn">
+      <h3>the crate attribute</h3>
+      <pre>#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]</pre>
+      <p>In a release build on Windows, this selects the Windows subsystem so the executable does not open a console. Debug builds keep the console, which is where <code>println!</code> and <code>eprintln!</code> from indexing and shortcuts appear. If a release build “prints nothing,” this line is why.</p>
+    </div>
+    <div class="fn">
+      <h3>main()</h3>
+      <p>Calls <code>files_lib::run()</code>. The library name is set in <code>Cargo.toml</code> under <code>[lib] name = "files_lib"</code>. The package name is <code>files</code>. The binary and the library must have different names on Windows, which is why the lib name has a suffix. There is no other logic here.</p>
+    </div>
+    <div class="fn">
+      <h3>build.rs</h3>
+      <p>Calls <code>tauri_build::build()</code>. That reads <code>tauri.conf.json</code> at compile time and generates the context <code>tauri::generate_context!()</code> uses inside <code>run</code>. You do not call <code>build.rs</code> yourself. Cargo does, before compiling the crate.</p>
+    </div>
+
+    <h2>Types in <code>lib.rs</code></h2>
+    <div class="fn">
+      <h3>IndexingFlag(AtomicBool)</h3>
+      <p>A tuple struct around an atomic boolean. Atomic means a read-modify-write is safe across threads without a mutex. <code>false</code> means idle. <code>true</code> means a scan is running. Created in <code>run</code> as <code>Arc::new(IndexingFlag(AtomicBool::new(false)))</code> and managed on the app.</p>
+    </div>
+    <div class="fn">
+      <h3>SystemInfo</h3>
+      <p>See the frontend interface of the same fields. Derives <code>Serialize</code> only. It is not deserialized. Rust only sends it out.</p>
+    </div>
+    <div class="fn">
+      <h3>ProcessInfo</h3>
+      <p>Same. <code>process_name</code> is an owned <code>String</code> because the sysinfo name is borrowed from the <code>System</code> object that will be dropped at the end of the function.</p>
+    </div>
+    <div class="fn">
+      <h3>IndexDoneEvent</h3>
+      <p>Private to <code>lib.rs</code>. Not the same type as <code>IndexReport</code>. It adds <code>ok: bool</code> and <code>error: Option&lt;String&gt;</code> so one event shape covers success and failure. <code>Option</code> serializes as JSON null when there is no error.</p>
+    </div>
+
+    <h2>Window helpers</h2>
+    <div class="fn">
+      <h3>show_spotlight_only(app)</h3>
+      <p>Looks up the webview window labeled <code>spotlight</code>. If it exists: <code>show()</code>, <code>set_focus()</code>, and <code>emit("spotlight-shown", ())</code> on that window. It does not show or focus <code>main</code>. The comment in the source calls this Wispr-style: the overlay appears without raising the dashboard. Errors from show/focus/emit are ignored with <code>let _ =</code>.</p>
+    </div>
+    <div class="fn">
+      <h3>hide_spotlight_window(app)</h3>
+      <p><code>hide()</code> on the spotlight window if it exists. The window object stays alive, hidden, so the next show is fast and React state inside it (the last query) is still there until you change it. Hiding does not unmount React.</p>
+    </div>
+
+    <h2>Commands that do not use SQLite</h2>
+    <div class="fn">
+      <h3>get_system_info() -&gt; SystemInfo</h3>
+      <p>Creates a <code>sysinfo::System</code>, calls <code>refresh_all</code>, then walks <code>Disks</code>. Only a disk whose <code>mount_point()</code> equals <code>Path::new("C:\\")</code> contributes. <code>used</code> is total minus available, using <code>saturating_sub</code> so an underflow becomes 0 instead of wrapping. Then it refreshes CPU, sleeps for <code>MINIMUM_CPU_UPDATE_INTERVAL</code> (sysinfo needs two samples), refreshes CPU again, and reads <code>global_cpu_usage</code>. The sleep happens inside the command, so this invoke takes on the order of that interval (typically around 200 ms) every time the dashboard polls.</p>
+    </div>
+    <div class="fn">
+      <h3>get_processes_info() -&gt; Vec&lt;ProcessInfo&gt;</h3>
+      <p>A second, separate <code>System</code>. Same double CPU refresh and sleep. Pushes every process, sorts by <code>cpu_usage</code> descending, truncates to 15. <code>partial_cmp</code> handles NaN by treating the order as equal. The dashboard polls this in parallel with system info, so two sleeps can overlap. They do not share one <code>System</code> object.</p>
+    </div>
+    <div class="fn">
+      <h3>get_index_roots()</h3>
+      <p>Returns <code>indexer::default_index_roots_display()</code>. No database. The folders shown in the rail are “folders we would scan,” not “folders that contain indexed files.”</p>
+    </div>
+    <div class="fn">
+      <h3>debug_list_files()</h3>
+      <p>For each root, appends <code>list_text_files</code>. Stops after 200 paths. Prints each path to stdout. Returns the vector. No UI caller. Useful from the dev console if you invoke it yourself, or as a temporary button.</p>
+    </div>
+    <div class="fn">
+      <h3>open_spotlight_window(app)</h3>
+      <p>Calls <code>show_spotlight_only</code>.</p>
+    </div>
+    <div class="fn">
+      <h3>hide_spotlight(app)</h3>
+      <p>Calls <code>hide_spotlight_window</code>.</p>
+    </div>
+
+    <h2>Commands and helpers that use SQLite or the opener</h2>
+    <div class="fn">
+      <h3>get_recent_activity(db)</h3>
+      <p><code>db</code> is <code>State&lt;'_, Arc&lt;Mutex&lt;Connection&gt;&gt;&gt;</code>. <code>lock()</code> waits for the mutex. If the lock is poisoned (a holder panicked while holding it), the error becomes a string and the command fails. On success, <code>activity::recent_activity(&amp;conn, 12)</code>. The guard <code>conn</code> is dropped at the end of the function, which unlocks.</p>
+    </div>
+    <div class="fn">
+      <h3>list_documents(db)</h3>
+      <p>Same lock. <code>indexer::list_documents(&amp;conn, 400)</code>.</p>
+    </div>
+    <div class="fn">
+      <h3>spawn_index(app, flag)</h3>
+      <p>Not a command. Called by <code>index_files</code>.</p>
+      <ol>
+        <li><code>compare_exchange(false, true, SeqCst, SeqCst)</code>. If the flag was false, it becomes true and the function continues. If it was already true, this returns Err and the function returns <code>"Indexing is already running"</code>. SeqCst is the strictest memory ordering. For a single flag, the important part is that the check and the set are one atomic step.</li>
+        <li><code>std::thread::spawn</code> moves <code>app</code> and the flag into the thread. The function then returns <code>Ok(())</code> to the command, which returns to React. The scan is still running.</li>
+        <li>Inside the thread: <code>open_connection</code>, <code>migrate</code>, <code>index_machine_with_progress</code>. The progress closure emits <code>index-progress</code>. Emit errors are ignored.</li>
+        <li>On Ok, print a summary and emit <code>index-done</code> with <code>ok: true</code>.</li>
+        <li>On Err, print and emit <code>index-done</code> with <code>ok: false</code> and the error string.</li>
+        <li>Always <code>flag.0.store(false)</code> so a later click can start again. This runs after both success and failure because it is outside the <code>match</code>.</li>
+      </ol>
+    </div>
+    <div class="fn">
+      <h3>index_files(app, flag)</h3>
+      <p>The command. Clones the <code>Arc</code> (cheap: it bumps a reference count, it does not clone the database) and calls <code>spawn_index</code>.</p>
+    </div>
+    <div class="fn">
+      <h3>search_files(query: String)</h3>
+      <p>Opens a fresh connection. Does not lock the managed mutex. Calls <code>indexer::search(&amp;conn, &amp;query, 40)</code>. The connection drops at the end of the function, which closes that handle. The file stays. WAL makes this safe beside the activity writer.</p>
+    </div>
+    <div class="fn">
+      <h3>preview_file(...)</h3>
+      <p>Parameters: <code>path</code>, four <code>Option&lt;i64&gt;</code> location fields, <code>query: Option&lt;String&gt;</code>. Opens a fresh connection. Passes <code>query.as_deref().unwrap_or("")</code> so a missing query becomes an empty string. Calls <code>indexer::file_preview</code>.</p>
+    </div>
+    <div class="fn">
+      <h3>open_path(app, path, page_number)</h3>
+      <p>If <code>page_number</code> is <code>Some</code>, try <code>indexer::open_document</code>. If that returns Ok, return Ok and do not also call the plugin. If it returns Err, or if there was no page number, call <code>app.opener().open_path(path, None)</code>. The opener plugin is registered in <code>run</code> with <code>.plugin(tauri_plugin_opener::init())</code>. The second argument <code>None</code> means “no specific application; let the OS choose.”</p>
+    </div>
+
+    <h2><code>run</code></h2>
+    <p>This is the function <code>main</code> calls. Order inside the builder matters.</p>
+    <ol>
+      <li><code>tauri::Builder::default()</code>.</li>
+      <li>Register the opener plugin.</li>
+      <li><code>manage</code> the indexing flag. This happens before <code>setup</code>, so the flag exists even if setup fails later. Commands are not callable until the app is running, so that is fine.</li>
+      <li><code>setup</code> closure:
+        <ol>
+          <li><code>database::init().expect(...)</code>. A failure here panics and the app does not start. The message is <code>"failed to initialize database"</code>.</li>
+          <li>Print <code>Database ready at database/atlas.db</code>.</li>
+          <li>Wrap the connection in <code>Arc&lt;Mutex&lt;_&gt;&gt;</code> and <code>manage</code> it.</li>
+          <li><code>activity::start_tracker(app.handle().clone(), db)</code>. The tracker thread starts before the windows finish showing.</li>
+          <li>A comment records that auto-index on launch is intentionally not done.</li>
+          <li>On desktop only (<code>#[cfg(desktop)]</code>): build the global shortcut plugin with a handler. The handler, on <code>ShortcutState::Pressed</code>, calls <code>show_spotlight_only</code>. The shortcut argument is ignored (<code>_shortcut</code>), so whichever shortcut was registered does the same thing.</li>
+          <li>Try to register, in order, <code>ctrl+super+space</code> (Ctrl+Win+Space), <code>ctrl+shift+space</code>, <code>alt+space</code>. The first Ok wins and the loop breaks. Failures are printed. If all three fail, it prints that you must use the in-app path. The in-app header button is commented out, so the remaining in-app path is Ctrl+K / Ctrl+Shift+Space while the dashboard is focused.</li>
+        </ol>
+      </li>
+      <li><code>invoke_handler</code> with the twelve commands listed on the <a href="ipc.html">invoke page</a>.</li>
+      <li><code>run(tauri::generate_context!())</code>. This blocks until the app exits. <code>expect</code> panics if the runtime fails to start.</li>
+    </ol>
+    <p>The shortcut plugin is built inside <code>setup</code> rather than with a shortcut already registered in the builder, so a taken hotkey does not panic the whole app. It logs and tries the next candidate.</p>
+
+    <h2>Dependencies that this shell actually uses</h2>
+    <p>From <code>Cargo.toml</code>, and where they show up:</p>
+    <table>
+      <thead><tr><th>Crate</th><th>Used for</th></tr></thead>
+      <tbody>
+        <tr><td><code>tauri</code> 2</td><td>Windows, commands, state, events.</td></tr>
+        <tr><td><code>tauri-plugin-opener</code></td><td><code>open_path</code> when there is no page jump.</td></tr>
+        <tr><td><code>tauri-plugin-global-shortcut</code></td><td>Spotlight hotkey.</td></tr>
+        <tr><td><code>serde</code> with <code>derive</code></td><td><code>Serialize</code> on the structs that become JSON.</td></tr>
+        <tr><td><code>serde_json</code></td><td>Pulled in for Tauri’s JSON layer. This file does not call it directly.</td></tr>
+        <tr><td><code>sysinfo</code> 0.39.5</td><td>CPU, memory, disks, processes.</td></tr>
+        <tr><td><code>rusqlite</code> 0.40.2, <code>bundled</code></td><td>SQLite, including FTS5, compiled in.</td></tr>
+        <tr><td><code>active-win-pos-rs</code></td><td>Used by <code>activity.rs</code>, not by <code>lib.rs</code> directly.</td></tr>
+        <tr><td><code>chrono</code></td><td>Timestamps. Clock feature on, default features off.</td></tr>
+        <tr><td><code>pdf-extract</code>, <code>zip</code></td><td>Used by <code>indexer.rs</code>.</td></tr>
+      </tbody>
+    </table>
+
+    <footer class="page-foot"><a href="activity.html">Next: activity</a></footer>
+  </main>
+</body>
+</html>

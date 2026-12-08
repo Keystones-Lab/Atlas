@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Atlas guide — architecture</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <p class="brand">Atlas guide <span>architecture</span></p>
+    <nav class="pages">
+      <a href="index.html">Start</a>
+      <a href="architecture.html" aria-current="page">Architecture</a>
+      <a href="ipc.html">Invoke and events</a>
+      <a href="frontend.html">UI and interfaces</a>
+      <a href="rust-shell.html">Rust shell</a>
+      <a href="database.html">SQLite</a>
+      <a href="fts.html">FTS</a>
+      <a href="indexer.html">Indexer functions</a>
+      <a href="activity.html">Activity</a>
+      <a href="journeys.html">Data journeys</a>
+      <a href="extending.html">Upgrade and reuse</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <h1>Architecture</h1>
+    <p class="lede">Two programs live inside one window process. Several threads share one SQLite file through more than one connection. This page names those pieces so the later pages can stay concrete.</p>
+
+    <h2>1. Two sides, one process</h2>
+    <p>When you run <code>npm run tauri dev</code> (the <code>tauri</code> script in <code>package.json</code>), Tauri does this:</p>
+    <ol>
+      <li>Runs <code>npm run dev</code>, which starts Vite on <code>http://localhost:1420</code>.</li>
+      <li>Compiles the Rust crate <code>files</code>.</li>
+      <li>Starts the executable. <code>main.rs</code> calls <code>files_lib::run()</code>.</li>
+      <li>Opens two webview windows. Both load the same URL in development, or the same built files from <code>dist</code> in a release build.</li>
+    </ol>
+    <p>The webview is Chromium-like. It runs your React code. It cannot open <code>atlas.db</code> by itself. The Rust side is compiled into the same OS process and exposes functions. Those functions are the only door.</p>
+
+    <h2>2. The two windows</h2>
+    <p>Defined in <code>src-tauri/tauri.conf.json</code>.</p>
+    <table>
+      <thead>
+        <tr><th>Label</th><th>What you see</th><th>React component</th><th>Window flags that matter</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>main</code></td>
+          <td>The Atlas dashboard, title “Atlas”, 1280×800, minimum 960×640.</td>
+          <td><code>App</code></td>
+          <td>Normal window. Starts visible.</td>
+        </tr>
+        <tr>
+          <td><code>spotlight</code></td>
+          <td>The search overlay, title “Atlas Spotlight”, 1000×620.</td>
+          <td><code>SpotlightWindow</code></td>
+          <td><code>visible: false</code> at launch. No title-bar decorations. Transparent. Always on top. Skips the taskbar. Centered. Does not take focus until Rust shows it.</td>
+        </tr>
+      </tbody>
+    </table>
+    <p><code>src/main.tsx</code> is the switch:</p>
+    <pre>const label = getCurrentWebviewWindow().label;
+const Root = label === "spotlight" ? SpotlightWindow : App;</pre>
+    <p>Both windows execute this file. Each webview has its own JavaScript memory. State in the dashboard (the query box, the document list) is <strong>not</strong> the same state as Spotlight. They share data only by both asking Rust, and Rust asking SQLite.</p>
+    <p>That is why you can search in Spotlight while the dashboard is in the background. Spotlight does not read React state from the main window. It calls <code>search_files</code> itself.</p>
+
+    <h2>3. Threads that exist while the app runs</h2>
+    <table>
+      <thead>
+        <tr><th>Thread</th><th>Who starts it</th><th>What it does</th><th>When it stops</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Tauri main thread</td>
+          <td>Process start</td>
+          <td>Window events, shortcut handler, the <code>.setup</code> closure.</td>
+          <td>App exit</td>
+        </tr>
+        <tr>
+          <td>Activity tracker</td>
+          <td><code>activity::start_tracker</code> inside <code>.setup</code></td>
+          <td>Sleeps 750 ms, reads the foreground window, sometimes writes SQLite, emits <code>activity-changed</code>.</td>
+          <td>The loop is infinite. It ends when the process ends.</td>
+        </tr>
+        <tr>
+          <td>Index worker</td>
+          <td><code>spawn_index</code> when you click Index</td>
+          <td>Opens a database connection, walks folders, extracts text, writes rows, emits progress.</td>
+          <td>When the scan finishes or fails. A flag is cleared so another index can start.</td>
+        </tr>
+        <tr>
+          <td>Command workers</td>
+          <td>Tauri, whenever React calls <code>invoke</code></td>
+          <td>Runs the matching <code>#[tauri::command]</code> function.</td>
+          <td>When that function returns</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>The index worker is the reason the UI can stay clickable during a scan. <code>index_files</code> returns as soon as the thread is spawned. The dashboard learns the result later, through events, not through the return value of <code>invoke</code>.</p>
+
+    <h2>4. Shared Rust state</h2>
+    <p><code>run()</code> registers two pieces of state with <code>app.manage</code> before the windows are useful:</p>
+    <ol>
+      <li><code>Arc&lt;IndexingFlag&gt;</code> — a boolean that is safe to read from many threads. It is <code>true</code> only while an index thread is running. <code>compare_exchange</code> makes “check and set” one step, so two clicks cannot start two scans.</li>
+      <li><code>Arc&lt;Mutex&lt;Connection&gt;&gt;</code> — one SQLite connection created by <code>database::init()</code>, inside a lock, inside a reference-counted pointer.</li>
+    </ol>
+    <p><code>Arc</code> means several owners can hold the same object. The activity thread holds a clone. Tauri holds a clone for commands. When the last owner is dropped, the connection closes.</p>
+    <p><code>Mutex</code> means only one of those owners may use the connection at a time. The activity thread and <code>list_documents</code> and <code>get_recent_activity</code> take turns on this one connection.</p>
+
+    <h2>5. There are three ways a connection is obtained</h2>
+    <p>This is the part that is easy to miss, because not every feature uses the Mutex you stored at startup.</p>
+    <table>
+      <thead>
+        <tr><th>Who</th><th>How it gets SQLite</th><th>Why it is split this way</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Startup, activity tracker, <code>get_recent_activity</code>, <code>list_documents</code></td>
+          <td>The managed <code>Arc&lt;Mutex&lt;Connection&gt;&gt;</code></td>
+          <td>One long-lived connection for the features that share the lock.</td>
+        </tr>
+        <tr>
+          <td>The index thread</td>
+          <td><code>database::open_connection(DB_PATH)</code> on that thread</td>
+          <td>A long scan must not hold the activity lock for minutes. A second connection can write while the tracker still inserts activity rows.</td>
+        </tr>
+        <tr>
+          <td><code>search_files</code> and <code>preview_file</code></td>
+          <td>Each call opens a new connection and drops it when the function returns</td>
+          <td>The comment in <code>lib.rs</code> says Spotlight must not wait on the activity tracker’s mutex. A search is a short read.</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>SQLite allows this because <code>open_connection</code> sets <code>journal_mode = WAL</code>. WAL (write-ahead log) lets a writer and readers use the same file with less blocking. <code>busy_timeout = 5000</code> means “if the file is locked, wait up to 5 seconds instead of failing immediately.”</p>
+    <div class="note">
+      <strong>What this implies.</strong> Search does not use the connection object created in <code>.setup</code>. It uses the same <em>file</em>. If you later add a command and forget to open or lock a connection, that command has no database, even though the app “has” one.
+    </div>
+
+    <h2>6. Modules inside the Rust crate</h2>
+    <p><code>lib.rs</code> declares:</p>
+    <pre>mod activity;
+mod database;
+mod indexer;</pre>
+    <p>In Rust, <code>mod name;</code> means “the file <code>name.rs</code> next to me is part of this crate.” Functions in those files are private unless marked <code>pub</code>. <code>lib.rs</code> calls the public ones. React cannot call <code>indexer::search</code> directly. React can only call functions listed in <code>invoke_handler</code>, and those functions then call the modules.</p>
+
+    <h2>7. What crosses the boundary</h2>
+    <p>Only JSON-like data crosses. Rust structs derive <code>Serialize</code>. Serde turns them into JSON. TypeScript interfaces describe the same JSON so the editor knows the field names. There is no shared memory between React and Rust.</p>
+    <p>Two directions:</p>
+    <ul>
+      <li><strong>Request / response.</strong> <code>invoke("search_files", { query })</code> waits until Rust returns a value or an error string.</li>
+      <li><strong>Events.</strong> Rust calls <code>app.emit("index-progress", payload)</code>. Any window that subscribed with <code>listen</code> receives it. The index command itself already returned.</li>
+    </ul>
+    <p>The next page is the exact contract: names, argument casing, and payloads.</p>
+
+    <footer class="page-foot"><a href="ipc.html">Next: Invoke and events</a></footer>
+  </main>
+</body>
+</html>

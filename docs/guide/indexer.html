@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Atlas guide — indexer functions</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <p class="brand">Atlas guide <span>indexer.rs</span></p>
+    <nav class="pages">
+      <a href="index.html">Start</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="ipc.html">Invoke and events</a>
+      <a href="frontend.html">UI and interfaces</a>
+      <a href="rust-shell.html">Rust shell</a>
+      <a href="database.html">SQLite</a>
+      <a href="fts.html">FTS</a>
+      <a href="indexer.html" aria-current="page">Indexer functions</a>
+      <a href="activity.html">Activity</a>
+      <a href="journeys.html">Data journeys</a>
+      <a href="extending.html">Upgrade and reuse</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <h1>Every function in <code>indexer.rs</code></h1>
+    <p class="lede">This file is the memory of files. It decides which paths to visit, turns bytes into chunks, writes SQLite, and answers search and preview. Nothing in here is a Tauri command. <code>lib.rs</code> calls the public functions.</p>
+
+    <h2>Constants</h2>
+    <div class="fn">
+      <h3>LINES_PER_CHUNK = 40</h3>
+      <p>Plain text and DOCX (after it becomes plain text) are cut into blocks of at most 40 lines. Each block is one chunk and one FTS row. A search hit can point at “Lines 41–80” instead of an entire file. PDFs and PPTX do not use this constant. They chunk by page or by slide.</p>
+    </div>
+    <div class="fn">
+      <h3>MAX_FILE_BYTES = 80_000_000</h3>
+      <p>Files larger than 80 MB are skipped in <code>collect_files</code> before any read. The underscore is a Rust digit separator. The value is eighty million.</p>
+    </div>
+    <div class="fn">
+      <h3>SKIP_TOOLING_DIRS</h3>
+      <p>Directory names that <code>collect_files</code> does not enter: <code>node_modules</code>, <code>.git</code>, <code>target</code>, <code>__pycache__</code>, <code>.venv</code>, <code>venv</code>, <code>AppData</code>, <code>.cargo</code>, <code>.rustup</code>, <code>.npm</code>, <code>.cache</code>, <code>dist</code>, <code>build</code>, <code>.next</code>, <code>Coverage</code>, <code>coverage</code>, <code>Programs</code>, <code>Projects</code>, <code>big_projects</code>, <code>.windsurf</code>, <code>.vscode</code>, <code>.idea</code>, <code>site-packages</code>, <code>vendor</code>, <code>migrations</code>. Comparison is ASCII case-insensitive. A folder named <code>Projects</code> on the Desktop is skipped entirely, including PDFs inside it. That is why a document inside <code>Desktop\Projects\...</code> will not be indexed.</p>
+    </div>
+    <div class="fn">
+      <h3>INDEXABLE_EXTENSIONS</h3>
+      <p>The allow-list: txt, md, markdown, rs, ts, tsx, js, jsx, py, css, html, htm, json, toml, yaml, yml, csv, log, ini, cfg, conf, xml, sql, sh, bat, ps1, c, cpp, h, hpp, java, go, rb, php, r, tex, pdf, docx, pptx. Anything else is ignored, including images, xlsx, doc, and ppt.</p>
+    </div>
+
+    <h2>Structs</h2>
+    <p>These are the data shapes. The ones with <code>Serialize</code> can become JSON for the UI.</p>
+    <div class="fn">
+      <h3>DocumentsType</h3>
+      <p>One indexed file: <code>path</code>, <code>name</code>, <code>file_type</code>, <code>size</code>, <code>modified_at</code>, <code>indexed_at</code>, <code>hash</code>. This is what <code>list_documents</code> returns. The TypeScript name is <code>DocumentRow</code>. The JSON keys match these Rust names.</p>
+    </div>
+    <div class="fn">
+      <h3>TextChunk</h3>
+      <p>Not serialized to the UI directly. Fields: <code>content</code>, optional <code>line_start</code>, <code>line_end</code>, <code>page_number</code>, <code>slide_number</code>. Extractors build these. <code>insert_chunk</code> writes them. <code>load_preview_chunks</code> reads them back.</p>
+    </div>
+    <div class="fn">
+      <h3>SearchHit</h3>
+      <p>One search result: path, name, snippet, the four location fields, <code>file_type</code>, and <code>location</code> (a human string such as <code>Page 3</code> or <code>Filename</code>). <code>location</code> is computed in Rust. It is not a database column.</p>
+    </div>
+    <div class="fn">
+      <h3>FilePreview</h3>
+      <p>What Spotlight shows on the right: the same location fields, plus <code>size</code>, <code>content</code> (the longer text), and <code>query</code> (echoed back so the UI can highlight).</p>
+    </div>
+    <div class="fn">
+      <h3>IndexReport</h3>
+      <p>Final counts: <code>indexed</code> (new or changed files whose content step returned Ok), <code>skipped</code> (hash matched), <code>scanned</code> (files visited after the seen-set), <code>roots</code> (the folder list). <code>lib.rs</code> copies these into the <code>index-done</code> event. The struct itself is not returned to React by the command, because the command returns before the scan ends.</p>
+    </div>
+    <div class="fn">
+      <h3>IndexProgress</h3>
+      <p>The same counts plus <code>current_path</code>, emitted during the scan.</p>
+    </div>
+
+    <h2>Finding files</h2>
+    <div class="fn">
+      <h3>is_indexable_file(path) -&gt; bool</h3>
+      <p class="meta">Private. Called by <code>collect_files</code>.</p>
+      <p>Takes the extension, compares it to <code>INDEXABLE_EXTENSIONS</code> without caring about ASCII case. No extension means false. Does not open the file.</p>
+    </div>
+    <div class="fn">
+      <h3>user_home() -&gt; Result&lt;PathBuf, String&gt;</h3>
+      <p class="meta">Public. Called by <code>default_index_roots</code>.</p>
+      <p>Reads the environment variable <code>USERPROFILE</code> (Windows) and, if that fails, <code>HOME</code>. Returns an error string if neither is set. Does not check that the folder exists. That check happens later.</p>
+    </div>
+    <div class="fn">
+      <h3>default_index_roots() -&gt; Result&lt;Vec&lt;PathBuf&gt;, String&gt;</h3>
+      <p class="meta">Public. Called by the machine index, by <code>debug_list_files</code>, and by the display helper.</p>
+      <p>Joins the home path with <code>Documents</code>, <code>Desktop</code>, <code>Downloads</code>, <code>OneDrive</code>, and <code>OneDrive - Personal</code>. Keeps a path only if <code>is_dir()</code> is true. A <code>HashSet</code> of lowercased full paths drops duplicates (OneDrive sometimes is the same folder as Documents via a junction; the string compare only drops exact path duplicates, not two different paths that point at the same files).</p>
+      <p>If none of the five exist, it uses the home directory itself if that is a directory. If home is not a directory either, it returns <code>"No indexable folders found"</code>.</p>
+    </div>
+    <div class="fn">
+      <h3>default_index_roots_display() -&gt; Result&lt;Vec&lt;String&gt;, String&gt;</h3>
+      <p class="meta">Public. Called by the <code>get_index_roots</code> command.</p>
+      <p>Same folders, converted to owned strings for JSON.</p>
+    </div>
+    <div class="fn">
+      <h3>list_text_files(root) -&gt; Result&lt;Vec&lt;String&gt;, String&gt;</h3>
+      <p class="meta">Public. Called by <code>index_folder</code>, <code>index_machine_with_progress</code>, and <code>debug_list_files</code>.</p>
+      <p>Allocates a vector and calls <code>collect_files</code> starting at depth 0. Returns the paths as strings.</p>
+    </div>
+    <div class="fn">
+      <h3>collect_files(dir, out, depth)</h3>
+      <p class="meta">Private recursive walk.</p>
+      <ol>
+        <li>If <code>depth &gt; 40</code>, return. This stops a symlink cycle or a very deep tree from recursing forever. It does not return an error. It just stops descending.</li>
+        <li><code>fs::read_dir</code>. If the directory cannot be read (permissions), return Ok and skip it. One locked folder does not fail the whole index.</li>
+        <li>For each entry, skip entries that error.</li>
+        <li>If it is a directory and its name is in <code>SKIP_TOOLING_DIRS</code>, do not recurse.</li>
+        <li>Otherwise recurse with <code>depth + 1</code>.</li>
+        <li>If it is a file and the extension is allowed, skip names <code>__init__.py</code> and <code>.DS_Store</code>.</li>
+        <li>Skip if size is above 80 MB or below 3 bytes.</li>
+        <li>Push the path string into <code>out</code>.</li>
+      </ol>
+      <p>This function only collects paths. It does not read file contents and does not touch SQLite. The whole list for a root is built before indexing that root’s files, so a huge folder uses memory for every path string before the first insert.</p>
+    </div>
+
+    <h2>Describing one file</h2>
+    <div class="fn">
+      <h3>path_to_document(path) -&gt; Result&lt;DocumentsType, String&gt;</h3>
+      <p class="meta">Public. Called while indexing, and as a fallback inside <code>file_preview</code> if the path is not in <code>documents</code>.</p>
+      <p>Calls <code>fs::metadata</code>. Fills name from the file name, type from the extension, size from <code>len()</code>, <code>modified_at</code> from the metadata time formatted with chrono in the local timezone. <code>indexed_at</code> is <code>Local::now()</code> at the moment this function runs, which is before the database write. The hash is:</p>
+      <pre>format!("v2:{}:{}", data.len(), modified_secs)</pre>
+      <p><code>modified_secs</code> is seconds since the Unix epoch. If the clock conversion fails, it uses 0. The <code>v2</code> prefix is a manual version. Change it when you need every file to be treated as dirty. This hash does not read file bytes. Two different contents with the same size and the same mtime would be treated as unchanged. That is rare, and it is the trade for not hashing every byte on every scan.</p>
+    </div>
+
+    <h2>Turning files into chunks</h2>
+    <div class="fn">
+      <h3>strip_xml_to_text(xml) -&gt; String</h3>
+      <p class="meta">Private. Used by DOCX and PPTX.</p>
+      <p>Walks characters. While inside <code>&lt;...&gt;</code>, it drops them. Outside tags, it copies characters and collapses whitespace to single spaces. Then it replaces the XML entities <code>&amp;amp;</code>, <code>&amp;lt;</code>, <code>&amp;gt;</code>, <code>&amp;quot;</code>, and <code>&amp;apos;</code>. This is not a real XML parser. It is enough for Word and PowerPoint text nodes, and it will get confused by <code>&lt;</code> inside text that was not escaped. Office files escape those.</p>
+    </div>
+    <div class="fn">
+      <h3>chunk_plain_text(text) -&gt; Vec&lt;TextChunk&gt;</h3>
+      <p class="meta">Private. Used for source/text files and for the combined DOCX string. Also a fallback if a PDF’s page split yields nothing.</p>
+      <p>Splits on lines. Empty input returns an empty vector. Text with no newline but some non-whitespace becomes one chunk covering line 1. Otherwise it walks in steps of 40 lines, joins those lines with <code>\n</code>, and skips a block that is only whitespace. Line numbers are 1-based: the first block is lines 1 through 40.</p>
+    </div>
+    <div class="fn">
+      <h3>extract_pdf_chunks(path)</h3>
+      <p class="meta">Private. Called from <code>extract_chunks</code> for <code>.pdf</code>.</p>
+      <ol>
+        <li>Read the whole file into memory.</li>
+        <li>If it is shorter than 5 bytes or does not start with the bytes <code>%PDF</code>, return an error. The caller turns that error into a placeholder chunk.</li>
+        <li>Try <code>pdf_extract::extract_text_from_mem_by_pages</code>. Each non-empty page becomes a chunk with <code>page_number</code> set to the 1-based index. Line fields stay <code>None</code>.</li>
+        <li>If that yields nothing, try <code>extract_text_from_mem</code> for one big string.</li>
+        <li>If that is empty, call <code>salvage_pdf_strings</code>.</li>
+        <li>If still empty, return one placeholder chunk on page 1 saying the PDF may be scanned or image-based. The function returns <code>Ok</code> in that case, not <code>Err</code>. The file is still indexed.</li>
+        <li>If the fallback string contains form-feed characters (<code>\u{000C}</code>), split on those and treat each piece as a page.</li>
+      </ol>
+    </div>
+    <div class="fn">
+      <h3>salvage_pdf_strings(bytes) -&gt; String</h3>
+      <p class="meta">Private fallback when pdf-extract returns nothing.</p>
+      <p>Interprets the bytes as lossy UTF-8 and scans for PDF text-showing strings: parentheses groups used by the <code>Tj</code> / <code>TJ</code> operators. It tracks nesting and backslash escapes. It drops pieces shorter than 2 characters and pieces that are less than about 70% printable ASCII. It stops after 80,000 characters of output. This recovers some broken or odd PDFs. It also picks up junk from PDFs that store text in compressed streams this scanner cannot see. It is a best-effort salvage, not a PDF parser.</p>
+    </div>
+    <div class="fn">
+      <h3>extract_docx_chunks(path)</h3>
+      <p class="meta">Private. A <code>.docx</code> file is a zip archive.</p>
+      <ol>
+        <li>Open with the <code>zip</code> crate.</li>
+        <li>Collect entry names that are <code>word/document.xml</code>, or start with <code>word/header</code>, <code>word/footer</code>, <code>word/footnotes</code>, or <code>word/endnotes</code>.</li>
+        <li>Sort those names and read each as a string.</li>
+        <li>Insert newlines at <code>&lt;/w:p&gt;</code> (paragraph ends) and spaces at <code>&lt;/a:t&gt;</code> so paragraphs do not glue together.</li>
+        <li>Run <code>strip_xml_to_text</code> and concatenate.</li>
+        <li>If nothing remains, return one placeholder chunk saying the Word file looks image-only.</li>
+        <li>Otherwise <code>chunk_plain_text</code>, so locations are line ranges, not Word page numbers. Word page numbers are not in the XML in a simple way, so the code does not invent them.</li>
+      </ol>
+    </div>
+    <div class="fn">
+      <h3>extract_pptx_chunks(path)</h3>
+      <p class="meta">Private. A <code>.pptx</code> file is also a zip.</p>
+      <p>Collects <code>ppt/slides/slideN.xml</code>, sorts by the numeric N, strips XML, and emits one chunk per non-empty slide with <code>slide_number</code> set to the position in that sorted list (1-based). If every slide is empty, one placeholder chunk is stored as slide 1. Notes and speaker text outside those slide XML files are not read.</p>
+    </div>
+    <div class="fn">
+      <h3>extract_chunks(path) -&gt; Result&lt;Vec&lt;TextChunk&gt;, String&gt;</h3>
+      <p class="meta">Public. The single switch for file type.</p>
+      <p>Lowercases the extension. <code>pdf</code> → PDF extractor. <code>docx</code> → DOCX. <code>pptx</code> → PPTX. <code>ppt</code> → error <code>"Legacy .ppt is not supported — save as .pptx"</code>. Everything else is read as bytes and decoded with <code>String::from_utf8_lossy</code>, then <code>chunk_plain_text</code>. Lossy means invalid UTF-8 bytes become the replacement character rather than failing the file. Binary files that slipped through the extension list would become noisy text. The extension list is what prevents that.</p>
+    </div>
+    <div class="fn">
+      <h3>read_document_text(path) -&gt; Result&lt;String, String&gt;</h3>
+      <p class="meta">Public. Joins chunk contents with blank lines.</p>
+      <p>Nothing in <code>lib.rs</code> calls this. It is a helper if another Rust caller wants the full extracted string. The UI does not use it. Preview reads the database instead, on purpose, so a keystroke does not re-parse a PDF.</p>
+    </div>
+
+    <h2>Writing the index</h2>
+    <div class="fn">
+      <h3>index_folder(conn, root) -&gt; Result&lt;usize, String&gt;</h3>
+      <p class="meta">Public. Not called by <code>lib.rs</code> today.</p>
+      <p>Lists files under one root and, for each, upserts the document and indexes content. No hash skip. No progress callback. Returns the number of paths listed. The live button uses <code>index_machine_with_progress</code> instead. Keep this in mind if you wire a “index this folder” command later: this function re-extracts every file every time.</p>
+    </div>
+    <div class="fn">
+      <h3>index_machine_with_progress(conn, on_progress)</h3>
+      <p class="meta">Public. This is the real indexer. The callback type is <code>FnMut(IndexProgress)</code>, a closure Rust calls with progress.</p>
+      <ol>
+        <li>Load roots.</li>
+        <li>For each root, list files.</li>
+        <li><code>seen: HashSet</code> drops a path that appears under two roots (Desktop and OneDrive overlapping, for example). The second sight is ignored and not counted as scanned.</li>
+        <li>Increment <code>scanned</code>.</li>
+        <li><code>path_to_document</code>. On metadata failure, <code>continue</code>.</li>
+        <li><code>stored_hash</code>. If the stored hash equals the new hash, increment <code>skipped</code>, maybe emit progress every 25 scans, and <code>continue</code>. The file is not opened.</li>
+        <li><code>upsert_document</code>. On failure, print and continue.</li>
+        <li><code>index_document_content</code>. On Ok, increment <code>indexed</code> even if the chunk count is 0. If the count is 0 and the type is pdf, docx, or pptx, print “no searchable text extracted”. On Err, print and do not increment <code>indexed</code>. The document row may already exist from the upsert.</li>
+        <li>Emit progress when <code>indexed</code> is 1 or a multiple of 3.</li>
+      </ol>
+      <p>Returns an <code>IndexReport</code>. Does not emit events itself. <code>lib.rs</code>’s closure emits.</p>
+    </div>
+    <div class="fn">
+      <h3>index_machine(conn)</h3>
+      <p class="meta">Public wrapper. Passes an empty closure <code>|_| {}</code> so there is no progress. Not used by the UI path. <code>spawn_index</code> calls the progress version.</p>
+    </div>
+    <div class="fn">
+      <h3>stored_hash(conn, path) -&gt; SqlResult&lt;Option&lt;String&gt;&gt;</h3>
+      <p class="meta">Private.</p>
+      <p>Selects <code>hash</code>. No row → <code>None</code> via <code>optional()</code>. A row with null or empty hash is also treated as <code>None</code>, so the file will be indexed. <code>SqlResult</code> is rusqlite’s result, distinct from the <code>Result&lt;_, String&gt;</code> used at the edges.</p>
+    </div>
+    <div class="fn">
+      <h3>index_document_content(conn, document_id, doc) -&gt; SqlResult&lt;usize&gt;</h3>
+      <p class="meta">Private. Returns how many chunks were written.</p>
+      <ol>
+        <li><code>clear_document_chunks</code> for this id and path.</li>
+        <li><code>extract_chunks</code>. On error, if the type is pdf, docx, or pptx, print the error. In all error cases, replace the chunk list with one placeholder chunk whose content is the file name plus the first 120 characters of the error. PDFs get <code>page_number: Some(1)</code>. Other types get null locations except the placeholder has no slide.</li>
+        <li>Insert each chunk. Return the count.</li>
+      </ol>
+      <p>A placeholder still goes into FTS, so the error text and the file name inside it are searchable.</p>
+    </div>
+    <div class="fn">
+      <h3>clear_document_chunks(conn, document_id, path)</h3>
+      <p class="meta">Private.</p>
+      <p>Deletes FTS rows where <code>path</code> matches, then deletes <code>chunks</code> rows where <code>document_id</code> matches. Order matters only in the sense that both must happen. They are matched on different keys. If a previous bug stored an FTS path that does not match, those rows would survive. The normal path uses the same string in both places.</p>
+    </div>
+    <div class="fn">
+      <h3>insert_chunk(conn, document_id, doc, chunk)</h3>
+      <p class="meta">Private.</p>
+      <p>One insert into <code>chunks</code> (linked by id, no path column). One insert into <code>chunks_fts</code> (path, name, locations, file type copied from <code>doc</code> and <code>chunk</code>). See the <a href="fts.html">FTS page</a> for what that second insert does to the word index.</p>
+    </div>
+    <div class="fn">
+      <h3>upsert_document(conn, event) -&gt; SqlResult&lt;i64&gt;</h3>
+      <p class="meta">Public. Returns the row id.</p>
+      <p>Insert, or on path conflict update the descriptive columns. Then select the id. The id stays stable across updates because the conflict path updates in place.</p>
+    </div>
+    <div class="fn">
+      <h3>list_documents(conn, limit) -&gt; SqlResult&lt;Vec&lt;DocumentsType&gt;&gt;</h3>
+      <p class="meta">Public. Called by the <code>list_documents</code> command with limit 400.</p>
+      <p>Prepares a select ordered by <code>indexed_at DESC</code>. <code>query_map</code> builds one struct per row. Null SQL values become empty strings or 0 through <code>unwrap_or</code>. The command locks the managed connection, so this read shares the mutex with the activity tracker.</p>
+    </div>
+
+    <h2>Search, preview, open</h2>
+    <div class="fn">
+      <h3>build_fts_query(raw) -&gt; Option&lt;String&gt;</h3>
+      <p class="meta">Private. Full behavior is on the <a href="fts.html">FTS page</a>.</p>
+      <p>Returns <code>None</code> when no token of length ≥ 2 remains. Otherwise the tokens joined by spaces, which FTS5 treats as AND.</p>
+    </div>
+    <div class="fn">
+      <h3>hit_location(page, slide, start, end) -&gt; String</h3>
+      <p class="meta">Private.</p>
+      <p>First match wins: a page becomes <code>Page N</code>, else a slide becomes <code>Slide N</code>, else equal start and end become <code>Line N</code>, else both ends become <code>Lines A–B</code> (en dash), else <code>Match</code>. Filename hits do not use this function. They set <code>location</code> to <code>Filename</code> directly.</p>
+    </div>
+    <div class="fn">
+      <h3>search(conn, query, limit) -&gt; SqlResult&lt;Vec&lt;SearchHit&gt;&gt;</h3>
+      <p class="meta">Public. Called by <code>search_files</code> with limit 40.</p>
+      <p>Runs the FTS select when <code>build_fts_query</code> returns some string. Dedupes with a key of path, page, slide, and line start (nulls become 0, so two chunks with no location on the same path collapse to one). Then runs the filename <code>LIKE</code> select and appends until <code>limit</code>. Does not rank by bm25. Does not open files.</p>
+    </div>
+    <div class="fn">
+      <h3>file_preview(...)</h3>
+      <p class="meta">Public. Called by <code>preview_file</code>.</p>
+      <p>Arguments: connection, path, optional line start, line end, page, slide, and the query string.</p>
+      <ol>
+        <li>Load name, type, and size from <code>documents</code>. If that query fails, call <code>path_to_document</code>. If that also fails, fill a stub from the path string with size 0.</li>
+        <li><code>load_preview_chunks</code>. On error, use an empty list.</li>
+        <li>If a page number was passed, find the chunk with that page, or else the first chunk. Trim to 2800 characters. Location label <code>Page N</code>.</li>
+        <li>Else if a slide was passed, find that slide’s chunk. Label <code>Slide N</code>.</li>
+        <li>Else if the extension is pdf, docx, pptx, doc, txt, or md, or there is no line start: join the first 3 chunks. Location is <code>Document</code>, <code>Presentation</code>, or <code>hit_location</code>.</li>
+        <li>Else treat the chunks as a source file: join them, slice a window from 4 lines before <code>line_start</code> to 8 lines after <code>line_end</code>, and prefix each line with its number and a bar character.</li>
+        <li>If the body is blank, replace it with <code>No indexed preview yet — run Update index, or open the file.</code></li>
+      </ol>
+      <p>The 12-chunk load limit means a long source file’s preview window can only see text inside the first 12 chunks (about the first 480 lines) plus the padding logic on that joined text. A hit on line 5000 can still be found by search, but the preview body may not include line 5000 if those chunks were past the LIMIT 12. That is a real behavior of the current query.</p>
+    </div>
+    <div class="fn">
+      <h3>load_preview_chunks(conn, path)</h3>
+      <p class="meta">Private. The JOIN described on the SQLite page. Limit 12, ordered by <code>chunks.id</code>.</p>
+    </div>
+    <div class="fn">
+      <h3>trim_preview(text, max_chars) -&gt; String</h3>
+      <p class="meta">Private.</p>
+      <p>Trims whitespace. If the character count (not the byte count; it uses <code>chars()</code>) is within the max, return it. Otherwise take that many characters and append <code>…</code>. Callers pass 2800.</p>
+    </div>
+    <div class="fn">
+      <h3>open_document(path, page_number)</h3>
+      <p class="meta">Public. Windows only. Other OS builds return <code>"open_document: unsupported OS"</code>.</p>
+      <p>Uses <code>cmd /C start</code> with the <code>CREATE_NO_WINDOW</code> flag so a console does not flash. If a page number is present, the started string is <code>path#page=N</code>. Many PDF viewers honor that fragment. The function returns Ok even if <code>start</code>’s status is ignored in the page branch (<code>let _ = Command...status()</code>). Without a page, it returns the error if <code>status()</code> fails. <code>open_path</code> in <code>lib.rs</code> only calls this when <code>page_number</code> is <code>Some</code>. If it returns Ok, the opener plugin is not also called. If it returns Err, the plugin opens the path without a page.</p>
+    </div>
+
+    <footer class="page-foot"><a href="activity.html">Next: activity tracker</a> · or <a href="rust-shell.html">the Rust shell that calls these</a></footer>
+  </main>
+</body>
+</html>

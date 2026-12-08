@@ -20,10 +20,10 @@ It also quietly keeps track of which app and window you’re using, so you can g
 
 ### Observe
 - See which app and window you are using **right now**
-- Browse a short **focus history** of what you switched to recently
+- Browse a scrollable **focus history** of recent app and window switches
 
 ### Remember
-- Index common folders on your PC: **Documents**, **Desktop**, **Downloads**, and **OneDrive**
+- Index common folders on your PC: **Documents**, **Desktop**, **Downloads**, **OneDrive**, **Pictures**, **Music**, and **Videos**
 - Remember everyday file types such as text, PDFs, Word docs, PowerPoint decks, and common code files
 - After the first scan, updates are smarter — Atlas mostly picks up **new or changed** files instead of starting from scratch every time
 
@@ -42,6 +42,35 @@ It also quietly keeps track of which app and window you’re using, so you can g
 - A quick view of the processes using the most CPU
 
 ---
+
+## Set up local semantic search on Windows
+
+Atlas uses Google's EmbeddingGemma 2 for documents and media. Install the Python runtime once from the repository root. These commands use PowerShell and Python 3.12.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r src-tauri/embedding-requirements.txt
+$env:ATLAS_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
+npm run tauri dev
+```
+
+For an installed copy, set the user environment variable `ATLAS_PYTHON` to that interpreter's absolute path before starting Atlas. Development builds detect the project's `.venv`. Installed builds fall back to `python` from PATH. The first index update downloads the model weights to the Hugging Face cache. Inference runs on the PC. To use a populated cache offline, set `HF_HUB_OFFLINE=1`.
+
+Choose **Update index** once after upgrading. Atlas imports the old catalog and focus history when it finds the previous database, then builds vectors for the files it can still read. You can browse the Library and search during conversion.
+
+### How search works
+
+Atlas runs two searches for every query and merges them:
+
+| | Keyword search (SQLite FTS5, BM25) | Meaning search (EmbeddingGemma 2) |
+|---|---|---|
+| Finds | The exact words you typed: `ERR_4021`, `INV-2291`, `parse_config` | Passages that mean the same thing: *"fix a leaking sink"* finds *"replace the worn washer"* |
+| Works on | Text | Text, images, audio and video |
+| Needs | Nothing | The local Python runtime and model |
+
+The two ranked lists are combined with Reciprocal Rank Fusion, so a passage both methods agree on comes first. Keyword search is always on. If Python or the model is missing, Atlas indexes files for keywords only and embeds them on a later **Update index** once the model is available. The model loads in the background at startup, and search uses it as soon as it is ready. Each later update re-embeds changed files. Search compares your query with passages, slides, PDF text, images, audio (WAV, FLAC, MP3, OGG), and up to eight frames sampled across each video. Image-only PDFs currently have a filename or extraction notice. Files larger than 80 MB are skipped.
+
+Closing the dashboard minimizes it so Spotlight remains available. Restore it from the taskbar. Choose **Quit Atlas** in the dashboard to exit.
 
 ## How do you use it?
 

@@ -1,12 +1,13 @@
 use sysinfo::{Disks, System};
 mod activity;
 mod database;
+mod embeddings;
 mod indexer;
 use activity::ActivityEvent;
-use database::DB_PATH;
 use indexer::{DocumentsType, FilePreview, IndexProgress, IndexReport, SearchHit};
 use rusqlite::Connection;
 use serde::Serialize;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{Emitter, Manager, State};
@@ -47,65 +48,75 @@ fn hide_spotlight_window(app: &tauri::AppHandle) {
 }
 
 #[tauri::command]
-fn get_system_info() -> SystemInfo {
-    let mut sys = System::new_all();
+async fn get_system_info() -> Result<SystemInfo, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let mut sys = System::new_all();
 
-    let mut total_space = 0u64;
-    let mut used_space = 0u64;
+        let mut total_space = 0u64;
+        let mut used_space = 0u64;
 
-    sys.refresh_all();
-    let disks = Disks::new_with_refreshed_list();
-    for disk in &disks {
-        if disk.mount_point() == std::path::Path::new("C:\\") {
-            total_space = disk.total_space();
-            let available = disk.available_space();
-            used_space = total_space.saturating_sub(available);
+        sys.refresh_all();
+        let disks = Disks::new_with_refreshed_list();
+        for disk in &disks {
+            if disk.mount_point() == std::path::Path::new("C:\\") {
+                total_space = disk.total_space();
+                let available = disk.available_space();
+                used_space = total_space.saturating_sub(available);
+            }
         }
-    }
 
-    sys.refresh_cpu_usage();
-    std::thread::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
-    sys.refresh_cpu_usage();
-    let cpu_working = sys.global_cpu_usage();
+        sys.refresh_cpu_usage();
+        std::thread::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
+        sys.refresh_cpu_usage();
+        let cpu_working = sys.global_cpu_usage();
 
-    SystemInfo {
-        cpu_percent: cpu_working,
-        used_memory: sys.used_memory(),
-        total_memory: sys.total_memory(),
-        used_disk: used_space,
-        total_disk: total_space,
-    }
+        SystemInfo {
+            cpu_percent: cpu_working,
+            used_memory: sys.used_memory(),
+            total_memory: sys.total_memory(),
+            used_disk: used_space,
+            total_disk: total_space,
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn get_processes_info() -> Vec<ProcessInfo> {
-    let mut list = Vec::new();
-    let mut sys2 = System::new_all();
-    sys2.refresh_all();
-    sys2.refresh_cpu_usage();
-    std::thread::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
-    sys2.refresh_cpu_usage();
+async fn get_processes_info() -> Result<Vec<ProcessInfo>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let mut list = Vec::new();
+        let mut sys2 = System::new_all();
+        sys2.refresh_all();
+        sys2.refresh_cpu_usage();
+        std::thread::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
+        sys2.refresh_cpu_usage();
 
-    for (pid, process) in sys2.processes() {
-        list.push(ProcessInfo {
-            process_name: process.name().to_string_lossy().into_owned(),
-            cpu_usage: process.cpu_usage(),
-            memory_used: process.memory(),
-            process_id: pid.as_u32(),
+        for (pid, process) in sys2.processes() {
+            list.push(ProcessInfo {
+                process_name: process.name().to_string_lossy().into_owned(),
+                cpu_usage: process.cpu_usage(),
+                memory_used: process.memory(),
+                process_id: pid.as_u32(),
+            });
+        }
+
+        list.sort_by(|a, b| {
+            b.cpu_usage
+                .partial_cmp(&a.cpu_usage)
+                .unwrap_or(std::cmp::Ordering::Equal)
         });
-    }
-
-    list.sort_by(|a, b| {
-        b.cpu_usage
-            .partial_cmp(&a.cpu_usage)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
-    list.truncate(15);
-    list
+        list.truncate(15);
+        list
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn get_recent_activity(db: State<'_, Arc<Mutex<Connection>>>) -> Result<Vec<ActivityEvent>, String> {
+fn get_recent_activity(
+    db: State<'_, Arc<Mutex<Connection>>>,
+) -> Result<Vec<ActivityEvent>, String> {
     let conn = db.lock().map_err(|e| e.to_string())?;
     activity::recent_activity(&conn, 12).map_err(|e| e.to_string())
 }
@@ -154,13 +165,14 @@ fn spawn_index(app: tauri::AppHandle, flag: Arc<IndexingFlag>) -> Result<(), Str
 
     std::thread::spawn(move || {
         let result = (|| -> Result<IndexReport, String> {
-            let conn = database::open_connection(DB_PATH).map_err(|e| e.to_string())?;
-            database::migrate(&conn).map_err(|e| e.to_string())?;
+            let conn = database::open_connection(app.state::<PathBuf>().inner())
+                .map_err(|e| e.to_string())?;
             indexer::index_machine_with_progress(&conn, |progress: IndexProgress| {
                 let _ = app.emit("index-progress", progress);
             })
         })();
 
+        flag.0.store(false, Ordering::SeqCst);
         match result {
             Ok(report) => {
                 println!(
@@ -178,7 +190,20 @@ fn spawn_index(app: tauri::AppHandle, flag: Arc<IndexingFlag>) -> Result<(), Str
                         skipped: report.skipped,
                         scanned: report.scanned,
                         roots: report.roots,
-                        error: None,
+                        error: [
+                            report.notice,
+                            report.first_error.map(|e| {
+                                format!("{} files failed. First error: {e}", report.failed)
+                            }),
+                        ]
+                        .into_iter()
+                        .flatten()
+                        .reduce(|a, b| {
+                            format!(
+                                "{a}
+{b}"
+                            )
+                        }),
                     },
                 );
             }
@@ -197,8 +222,6 @@ fn spawn_index(app: tauri::AppHandle, flag: Arc<IndexingFlag>) -> Result<(), Str
                 );
             }
         }
-
-        flag.0.store(false, Ordering::SeqCst);
     });
 
     Ok(())
@@ -206,28 +229,34 @@ fn spawn_index(app: tauri::AppHandle, flag: Arc<IndexingFlag>) -> Result<(), Str
 
 /// Start machine indexing on a background thread — does not freeze the UI.
 #[tauri::command]
-fn index_files(
-    app: tauri::AppHandle,
-    flag: State<'_, Arc<IndexingFlag>>,
-) -> Result<(), String> {
+fn index_files(app: tauri::AppHandle, flag: State<'_, Arc<IndexingFlag>>) -> Result<(), String> {
     spawn_index(app, flag.inner().clone())
 }
 
 #[tauri::command]
-fn list_documents(db: State<'_, Arc<Mutex<Connection>>>) -> Result<Vec<DocumentsType>, String> {
+fn list_documents(
+    db: State<'_, Arc<Mutex<Connection>>>,
+    limit: Option<u32>,
+) -> Result<Vec<DocumentsType>, String> {
     let conn = db.lock().map_err(|e| e.to_string())?;
-    indexer::list_documents(&conn, 400).map_err(|e| e.to_string())
+    indexer::list_documents(&conn, i64::from(limit.unwrap_or(400))).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn search_files(query: String) -> Result<Vec<SearchHit>, String> {
-    // Own connection so Spotlight never waits on the activity tracker mutex.
-    let conn = database::open_connection(DB_PATH).map_err(|e| e.to_string())?;
-    indexer::search(&conn, &query, 40).map_err(|e| e.to_string())
+async fn search_files(app: tauri::AppHandle, query: String) -> Result<Vec<SearchHit>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let conn =
+            database::open_connection(app.state::<PathBuf>().inner()).map_err(|e| e.to_string())?;
+        indexer::search(&conn, &query, 40)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn preview_file(
+async fn preview_file(
+    app: tauri::AppHandle,
+    chunk_id: Option<i64>,
     path: String,
     line_start: Option<i64>,
     line_end: Option<i64>,
@@ -235,24 +264,26 @@ fn preview_file(
     slide_number: Option<i64>,
     query: Option<String>,
 ) -> Result<FilePreview, String> {
-    let conn = database::open_connection(DB_PATH).map_err(|e| e.to_string())?;
-    indexer::file_preview(
-        &conn,
-        &path,
-        line_start,
-        line_end,
-        page_number,
-        slide_number,
-        query.as_deref().unwrap_or(""),
-    )
+    tauri::async_runtime::spawn_blocking(move || {
+        let conn =
+            database::open_connection(app.state::<PathBuf>().inner()).map_err(|e| e.to_string())?;
+        indexer::file_preview(
+            &conn,
+            chunk_id,
+            &path,
+            line_start,
+            line_end,
+            page_number,
+            slide_number,
+            query.as_deref().unwrap_or(""),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn open_path(
-    app: tauri::AppHandle,
-    path: String,
-    page_number: Option<i64>,
-) -> Result<(), String> {
+fn open_path(app: tauri::AppHandle, path: String, page_number: Option<i64>) -> Result<(), String> {
     if page_number.is_some() {
         if indexer::open_document(&path, page_number).is_ok() {
             return Ok(());
@@ -273,14 +304,39 @@ fn hide_spotlight(app: tauri::AppHandle) {
     hide_spotlight_window(&app);
 }
 
+#[tauri::command]
+fn quit_atlas(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(Arc::new(IndexingFlag(AtomicBool::new(false))))
         .setup(|app| {
-            let conn = database::init().expect("failed to initialize database");
-            println!("Database ready at {}", DB_PATH);
+            let path = app.path().app_local_data_dir()?.join("atlas.db");
+            let mut legacy = vec![PathBuf::from("database/atlas.db"), PathBuf::from("src-tauri/database/atlas.db")];
+            #[cfg(debug_assertions)]
+            legacy.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("database/atlas.db"));
+            if let Some(dir) = std::env::current_exe()?.parent() {
+                legacy.push(dir.join("database/atlas.db"));
+            }
+            let conn = database::init(&path, &legacy)?;
+            app.manage(path);
+
+            // Load EmbeddingGemma in the background when there are vectors to
+            // search. Until it is ready, search answers from the keyword index.
+            let has_vectors = conn
+                .query_row("SELECT EXISTS(SELECT 1 FROM gemma2_vectors)", [], |r| r.get(0))
+                .unwrap_or(false);
+            if has_vectors {
+                std::thread::spawn(|| {
+                    if let Err(error) = embeddings::ensure_ready() {
+                        eprintln!("Semantic search unavailable, using keywords only: {error}");
+                    }
+                });
+            }
 
             let db = Arc::new(Mutex::new(conn));
             app.manage(db.clone());
@@ -335,6 +391,16 @@ pub fn run() {
 
             Ok(())
         })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let result = match window.label() {
+                    "main" => window.minimize(),
+                    "spotlight" => window.hide(),
+                    _ => return,
+                };
+                if result.is_ok() { api.prevent_close(); }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             get_system_info,
             get_processes_info,
@@ -347,7 +413,8 @@ pub fn run() {
             preview_file,
             open_path,
             open_spotlight_window,
-            hide_spotlight
+            hide_spotlight,
+            quit_atlas
         ])
         .run(tauri::generate_context!())
         .expect("Error while running tauri application")

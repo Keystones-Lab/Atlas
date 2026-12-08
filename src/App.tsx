@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import "./App.css";
+import { useFileSearch } from "./useFileSearch";
 
 interface SystemInfo {
   cpu_percent: number;
@@ -35,18 +36,6 @@ interface DocumentRow {
   modified_at: string;
   indexed_at: string;
   hash: string;
-}
-
-interface SearchHit {
-  path: string;
-  name: string;
-  snippet: string;
-  line_start: number | null;
-  line_end: number | null;
-  page_number: number | null;
-  slide_number: number | null;
-  file_type: string;
-  location: string;
 }
 
 interface IndexDoneEvent {
@@ -158,21 +147,29 @@ function App() {
   const [history, setHistory] = useState<ActivityEvent[]>([]);
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
   const [indexRoots, setIndexRoots] = useState<string[]>([]);
-  const [hits, setHits] = useState<SearchHit[]>([]);
+  const [revision, setRevision] = useState(0);
   const [query, setQuery] = useState("");
-  const [searching, setSearching] = useState(false);
+  const { hits, searching, error: searchError } = useFileSearch(query, revision);
   const [clock, setClock] = useState(() => new Date());
   const [selectedPid, setSelectedPid] = useState<number | null>(null);
   const [mainTab, setMainTab] = useState<MainTab>("search");
   const [indexing, setIndexing] = useState(false);
   const [indexMessage, setIndexMessage] = useState<string | null>(null);
 
+  const documentRequest = useRef(0);
+  const documentLimit = useRef(400);
+  const [hasMore, setHasMore] = useState(false);
   async function loadDocuments() {
+    const request = ++documentRequest.current;
     try {
-      const rows = await invoke<DocumentRow[]>("list_documents");
-      setDocuments(rows);
+      const limit = documentLimit.current;
+      const rows = await invoke<DocumentRow[]>("list_documents", { limit: limit + 1 });
+      if (request === documentRequest.current) {
+        setHasMore(rows.length > limit);
+        setDocuments(rows.slice(0, limit));
+      }
     } catch (error) {
-      console.error("Failed to load documents", error);
+      if (request === documentRequest.current) setIndexMessage(String(error));
     }
   }
 
@@ -189,25 +186,6 @@ function App() {
       console.error("Index failed", error);
       setIndexing(false);
       setIndexMessage(error instanceof Error ? error.message : String(error));
-    }
-  }
-
-  async function runSearch(nextQuery: string, switchTab = true) {
-    const trimmed = nextQuery.trim();
-    if (!trimmed) {
-      setHits([]);
-      return;
-    }
-    setSearching(true);
-    try {
-      const rows = await invoke<SearchHit[]>("search_files", { query: trimmed });
-      setHits(rows);
-      if (switchTab) setMainTab("search");
-    } catch (error) {
-      console.error("Search failed", error);
-      setHits([]);
-    } finally {
-      setSearching(false);
     }
   }
 
@@ -229,7 +207,10 @@ function App() {
   useEffect(() => {
     let cancelled = false;
 
+    let sampling = false;
     async function refreshMetrics() {
+      if (sampling || document.hidden) return;
+      sampling = true;
       try {
         const [sys, procs] = await Promise.all([
           invoke<SystemInfo>("get_system_info"),
@@ -241,6 +222,8 @@ function App() {
         }
       } catch (error) {
         console.error("Failed to refresh metrics", error);
+      } finally {
+        sampling = false;
       }
     }
 
@@ -248,7 +231,10 @@ function App() {
       try {
         const rows = await invoke<ActivityEvent[]>("get_recent_activity");
         if (!cancelled) {
-          setHistory(rows);
+          setHistory(prev => {
+            const known = new Set(prev.map(item => item.started_at));
+            return [...prev, ...rows.filter(item => !known.has(item.started_at))].slice(0, 20);
+          });
           setActivity((prev) => prev ?? rows[0] ?? null);
         }
       } catch (error) {
@@ -266,19 +252,24 @@ function App() {
     }
 
     refreshMetrics();
-    loadHistory();
-    loadDocuments();
     loadRoots();
 
     const metricsTimer = window.setInterval(refreshMetrics, 2000);
     const clockTimer = window.setInterval(() => setClock(new Date()), 1000);
 
     const unlistenPromise = listen<ActivityEvent>("activity-changed", (event) => {
+      if (cancelled) return;
       setActivity(event.payload);
       setHistory((prev) => [event.payload, ...prev].slice(0, 20));
     });
 
+    let lastLibraryRead = 0;
     const unlistenProgress = listen<IndexProgress>("index-progress", (event) => {
+      if (cancelled) return;
+      if (Date.now() - lastLibraryRead > 3000) {
+        lastLibraryRead = Date.now();
+        void loadDocuments();
+      }
       setIndexing(true);
       const { indexed, skipped, scanned, current_path } = event.payload;
       setIndexMessage(
@@ -287,26 +278,34 @@ function App() {
     });
 
     const unlistenDone = listen<IndexDoneEvent>("index-done", async (event) => {
+      if (cancelled) return;
       setIndexing(false);
       if (event.payload.ok) {
         setIndexRoots(event.payload.roots);
         const { indexed, skipped, scanned } = event.payload;
-        if (indexed === 0 && skipped > 0) {
+        if (event.payload.error) {
+          setIndexMessage(`${indexed} indexed. ${event.payload.error}`);
+        } else if (indexed === 0 && skipped > 0) {
           setIndexMessage(
             `Up to date — ${skipped} unchanged file${skipped === 1 ? "" : "s"} (scanned ${scanned})`,
           );
         } else {
           setIndexMessage(
-            `${indexed} new/changed · ${skipped} unchanged · ${scanned} scanned (pdf/docx/pptx included)`,
+            `${indexed} new/changed · ${skipped} unchanged · ${scanned} scanned`,
           );
         }
-        await loadDocuments();
       } else {
         setIndexMessage(event.payload.error ?? "Index failed");
       }
+      setRevision(r => r + 1);
+      await loadDocuments();
     });
 
+    // Subscribe first so completion between mount and the initial read cannot be missed.
+    void unlistenDone.then(() => { if (!cancelled) void loadDocuments(); });
+    void unlistenPromise.then(() => { if (!cancelled) void loadHistory(); });
     return () => {
+      ++documentRequest.current;
       cancelled = true;
       window.clearInterval(metricsTimer);
       window.clearInterval(clockTimer);
@@ -315,14 +314,6 @@ function App() {
       unlistenDone.then((unlisten) => unlisten());
     };
   }, []);
-
-  useEffect(() => {
-    const handle = window.setTimeout(() => {
-      void runSearch(query, false);
-    }, 280);
-    return () => window.clearTimeout(handle);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -364,7 +355,7 @@ function App() {
           </div>
         </div>
         <div className="chrome-meta">
-          <button
+          {/* <button
             type="button"
             className="btn-ghost"
             onClick={openSpotlightOverlay}
@@ -373,7 +364,8 @@ function App() {
             <kbd>Ctrl</kbd>
             <kbd>Win</kbd>
             <kbd>Space</kbd>
-          </button>
+          </button> */}
+          <button className="btn-ghost" onClick={() => void invoke("quit_atlas")}>Quit Atlas</button>
           <span className="status">
             <span className="status-dot" />
             Live
@@ -441,10 +433,9 @@ function App() {
           <section className="index-panel">
             <div className="section-label">Remember</div>
             <p className="index-copy">
-              Scans Documents, Desktop, Downloads (and OneDrive). Indexes PDF,
-              DOCX, PPTX, and code. Skips deep project folders. After the first
-              run, only new or changed files are processed. Image-only / scanned
-              files stay findable by name.
+              Search documents, pictures, music, and videos by meaning with
+              EmbeddingGemma 2. Update once to convert an older index.
+              Later updates process new or changed files.
             </p>
             <button
               type="button"
@@ -459,7 +450,7 @@ function App() {
                   : "Index this PC"}
             </button>
             {indexMessage ? <p className="index-status">{indexMessage}</p> : null}
-            <p className="index-meta">{documents.length} documents remembered</p>
+            <p className="index-meta">{documents.length}{hasMore ? "+" : ""} documents remembered</p>
             {indexRoots.length > 0 ? (
               <ul className="root-list">
                 {indexRoots.map((root) => (
@@ -485,10 +476,10 @@ function App() {
                       key={`${item.started_at}-${item.application}-${index}`}
                       className={isCurrent ? "is-current" : undefined}
                     >
-                      <time>{formatTime(item.started_at)}</time>
+                      <time dateTime={item.started_at} title={new Date(item.started_at).toLocaleString()}>{formatTime(item.started_at)}</time>
                       <div>
                         <strong>{item.application}</strong>
-                        <span>{item.window_title || "Untitled"}</span>
+                        <span title={item.window_title}>{item.window_title || "Untitled"}</span>
                       </div>
                     </li>
                   );
@@ -578,8 +569,8 @@ function App() {
                 ) : hits.length === 0 && !searching ? (
                   <li className="hit-empty">
                     <div className="empty-state">
-                      <h3>No matches</h3>
-                      <p>Try another word, or re-index after adding files.</p>
+                      <h3>{searchError ? "Search unavailable" : "No matches"}</h3>
+                      <p>{searchError || "Try another word, or update the index after adding files."}</p>
                     </div>
                   </li>
                 ) : (
@@ -692,6 +683,12 @@ function App() {
                       </tr>
                     ))
                   )}
+                  {hasMore && <tr><td colSpan={5}>
+                    <button className="btn-ghost" onClick={() => {
+                      documentLimit.current += 400;
+                      void loadDocuments();
+                    }}>Show more files</button>
+                  </td></tr>}
                 </tbody>
               </table>
             )}

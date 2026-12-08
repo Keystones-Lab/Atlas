@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Atlas guide — UI and interfaces</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <p class="brand">Atlas guide <span>UI and interfaces</span></p>
+    <nav class="pages">
+      <a href="index.html">Start</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="ipc.html">Invoke and events</a>
+      <a href="frontend.html" aria-current="page">UI and interfaces</a>
+      <a href="rust-shell.html">Rust shell</a>
+      <a href="database.html">SQLite</a>
+      <a href="fts.html">FTS</a>
+      <a href="indexer.html">Indexer functions</a>
+      <a href="activity.html">Activity</a>
+      <a href="journeys.html">Data journeys</a>
+      <a href="extending.html">Upgrade and reuse</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <h1>The UI and the TypeScript interfaces</h1>
+    <p class="lede">Interfaces in this app are not a separate API package. They are TypeScript descriptions of JSON that Rust already decided. This page lists every interface field and every function in the two React files, including the ones that never call Rust.</p>
+
+    <h2>How a screen gets chosen</h2>
+    <p><code>index.html</code> (the project root, not this guide) contains <code>&lt;div id="root"&gt;</code> and a module script pointing at <code>/src/main.tsx</code>. Vite serves that during development. A production build copies the compiled assets to <code>dist</code>, and <code>tauri.conf.json</code> points <code>frontendDist</code> at <code>../dist</code>.</p>
+    <p><code>main.tsx</code> reads the window label and renders either <code>App</code> or <code>SpotlightWindow</code> inside <code>React.StrictMode</code>. Strict mode in development runs some effects twice to reveal unsafe side effects. You may see duplicate invokes in the dev console for the startup loads. That is React, not two databases.</p>
+    <p>Both components import <code>./App.css</code>. The spotlight window adds the class <code>spotlight-root</code> on <code>html</code> and <code>body</code> so the same stylesheet can make that window transparent and frameless-looking.</p>
+
+    <h2>Interfaces in <code>App.tsx</code></h2>
+    <p>These exist only at compile time. They are erased from the JavaScript. They document the JSON.</p>
+
+    <div class="fn">
+      <h3>SystemInfo</h3>
+      <p>Matches Rust <code>SystemInfo</code>.</p>
+      <ul>
+        <li><code>cpu_percent: number</code> — global CPU percent from sysinfo, after a short sleep so the counter has a delta.</li>
+        <li><code>used_memory</code>, <code>total_memory</code> — bytes.</li>
+        <li><code>used_disk</code>, <code>total_disk</code> — bytes for the volume whose mount point is <code>C:\</code>. If that volume is not found, both stay 0 and the meter shows 0%.</li>
+      </ul>
+    </div>
+    <div class="fn">
+      <h3>ProcessInfo</h3>
+      <ul>
+        <li><code>process_name: string</code></li>
+        <li><code>cpu_usage: number</code> — percent for that process.</li>
+        <li><code>memory_used: number</code> — bytes.</li>
+        <li><code>process_id: number</code> — Windows PID. Used as the React key and for the selected-row highlight. Selecting a row does not call Rust. It only sets <code>selectedPid</code>.</li>
+      </ul>
+    </div>
+    <div class="fn">
+      <h3>ActivityEvent</h3>
+      <ul>
+        <li><code>started_at</code>, <code>ended_at</code> — ISO-like strings. The live card uses <code>started_at</code>. The history list shows <code>started_at</code> as a time. <code>ended_at</code> is stored in SQLite and returned, but the dashboard does not display it.</li>
+        <li><code>application</code>, <code>window_title</code>, <code>path</code>, <code>event_type</code>.</li>
+      </ul>
+      <p>Rust may also send <code>process_id</code>. This interface omits it. Extra JSON fields are ignored by the code because nothing reads them.</p>
+    </div>
+    <div class="fn">
+      <h3>DocumentRow</h3>
+      <p>Matches <code>DocumentsType</code>: <code>path</code>, <code>name</code>, <code>file_type</code>, <code>size</code>, <code>modified_at</code>, <code>indexed_at</code>, <code>hash</code>. The Library table shows name, type, size, path, and indexed time. <code>modified_at</code> and <code>hash</code> arrive and are unused on screen.</p>
+    </div>
+    <div class="fn">
+      <h3>SearchHit</h3>
+      <p>Same shape in both React files, matching Rust <code>SearchHit</code>. Nullable location numbers are <code>number | null</code> because JSON null becomes JavaScript null, and Rust <code>Option::None</code> serializes as null.</p>
+    </div>
+    <div class="fn">
+      <h3>IndexDoneEvent</h3>
+      <p><code>ok</code>, <code>indexed</code>, <code>skipped</code>, <code>scanned</code>, <code>roots</code>, <code>error</code>. On failure Rust still sends the numeric fields as zeros and <code>roots</code> as an empty array, with <code>error</code> set.</p>
+    </div>
+    <div class="fn">
+      <h3>IndexProgress</h3>
+      <p><code>indexed</code>, <code>skipped</code>, <code>scanned</code>, <code>current_path</code>. The status line concatenates all four.</p>
+    </div>
+    <div class="fn">
+      <h3>MainTab</h3>
+      <p>A union type: <code>"processes" | "library" | "search"</code>. Initial state is <code>"search"</code>. This is UI-only. Rust does not know which tab is open.</p>
+    </div>
+
+    <h2>Interfaces in <code>SpotlightWindow.tsx</code></h2>
+    <div class="fn">
+      <h3>SearchHit</h3>
+      <p>Duplicated, not imported from <code>App.tsx</code>. If you add a field, you must add it in both files and in the Rust struct.</p>
+    </div>
+    <div class="fn">
+      <h3>FilePreview</h3>
+      <p>Matches Rust <code>FilePreview</code>: path, name, file_type, size, the four location fields, location string, content, query. <code>hitToQuickPreview</code> builds a partial one before the command returns, with <code>size: 0</code> and <code>content</code> equal to the snippet with highlight marks removed.</p>
+    </div>
+
+    <h2>Functions in <code>App.tsx</code> that do not call Rust</h2>
+    <div class="fn">
+      <h3>formatGiB(bytes)</h3>
+      <p>Divides by 1024³. If the result is at least 10, one decimal place, otherwise two. Suffix <code> GB</code>. Used for memory, disk, and process memory. sysinfo memory values are bytes.</p>
+    </div>
+    <div class="fn">
+      <h3>formatBytes(bytes)</h3>
+      <p>B, KB, or MB. Used for document sizes in the Library table. Not used for RAM.</p>
+    </div>
+    <div class="fn">
+      <h3>formatTime(iso)</h3>
+      <p>Empty string becomes an em dash. Invalid dates are shown as the raw string. Otherwise local time <code>HH:MM:SS</code> in 24-hour form. Applied to activity timestamps and <code>indexed_at</code>.</p>
+    </div>
+    <div class="fn">
+      <h3>percent(used, total)</h3>
+      <p>Returns 0 if total is 0, otherwise used/total as a percentage capped at 100. Feeds the Memory and Disk meters.</p>
+    </div>
+    <div class="fn">
+      <h3>highlightSnippet(snippet)</h3>
+      <p>Splits on the characters ⟦ and ⟧ that FTS <code>snippet()</code> inserted. Text between them becomes a <code>&lt;mark&gt;</code>. The marker characters themselves render as null (nothing). Duplicated in Spotlight.</p>
+    </div>
+    <div class="fn">
+      <h3>loadTone(value)</h3>
+      <p>Returns <code>"crit"</code> at 85 or above, <code>"warn"</code> at 60 or above, otherwise <code>"ok"</code>. CSS classes <code>tone-crit</code>, <code>tone-warn</code>, <code>tone-ok</code> color the meters and the CPU column.</p>
+    </div>
+    <div class="fn">
+      <h3>Meter</h3>
+      <p>A small component. Props: <code>label</code>, <code>valueLabel</code> (already formatted text), <code>value</code> (0–100, clamped again inside). Draws a track and a fill whose width is the percentage. <code>aria-hidden</code> is on the track because the text label already states the value.</p>
+    </div>
+
+    <h2>State inside <code>App</code></h2>
+    <table>
+      <thead><tr><th>State</th><th>Starts as</th><th>Who writes it</th></tr></thead>
+      <tbody>
+        <tr><td><code>systemInfo</code></td><td><code>null</code></td><td><code>refreshMetrics</code></td></tr>
+        <tr><td><code>processInfo</code></td><td><code>[]</code></td><td><code>refreshMetrics</code></td></tr>
+        <tr><td><code>activity</code></td><td><code>null</code></td><td>history load (first row, only if still null) and <code>activity-changed</code></td></tr>
+        <tr><td><code>history</code></td><td><code>[]</code></td><td>history load replaces it; each event prepends and slices to 20</td></tr>
+        <tr><td><code>documents</code></td><td><code>[]</code></td><td><code>loadDocuments</code></td></tr>
+        <tr><td><code>indexRoots</code></td><td><code>[]</code></td><td><code>loadRoots</code> and a successful <code>index-done</code></td></tr>
+        <tr><td><code>hits</code></td><td><code>[]</code></td><td><code>runSearch</code></td></tr>
+        <tr><td><code>query</code></td><td><code>""</code></td><td>the Find input</td></tr>
+        <tr><td><code>searching</code></td><td><code>false</code></td><td>around <code>search_files</code></td></tr>
+        <tr><td><code>clock</code></td><td>now</td><td>a 1 second interval. Does not call Rust.</td></tr>
+        <tr><td><code>selectedPid</code></td><td><code>null</code></td><td>clicking a process row</td></tr>
+        <tr><td><code>mainTab</code></td><td><code>"search"</code></td><td>tab buttons, and <code>runSearch</code> when <code>switchTab</code> is true</td></tr>
+        <tr><td><code>indexing</code></td><td><code>false</code></td><td>true when the button is clicked or progress arrives; false on done or on an invoke error</td></tr>
+        <tr><td><code>indexMessage</code></td><td><code>null</code></td><td>button click, progress events, done events, invoke errors</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Functions inside <code>App</code> that call Rust</h2>
+    <div class="fn">
+      <h3>loadDocuments</h3>
+      <p><code>invoke&lt;DocumentRow[]&gt;("list_documents")</code> then <code>setDocuments</code>. Errors are logged. The list stays as it was.</p>
+    </div>
+    <div class="fn">
+      <h3>handleIndex</h3>
+      <p>Sets <code>indexing</code> true and a message that depends on whether <code>documents.length &gt; 0</code> (“Checking for new or changed files…” versus “Indexing in background…”). Then <code>invoke("index_files")</code>. That promise resolves when the thread has been spawned, not when the scan finishes. The button stays disabled because <code>indexing</code> stays true until <code>index-done</code>. If invoke throws (already running, or the command failed before spawn), <code>indexing</code> is set false and the message becomes the error text.</p>
+    </div>
+    <div class="fn">
+      <h3>runSearch(nextQuery, switchTab = true)</h3>
+      <p>Trims the query. An empty query clears hits and returns without calling Rust. Otherwise it calls <code>invoke("search_files", { query: trimmed })</code>. If <code>switchTab</code> is true, it sets the tab to Find. The only caller is the debounce effect, and that caller passes <code>false</code>, so the default <code>true</code> is unused. The search input is only mounted while the Find tab is open, so <code>query</code> only changes on that tab. Switching to Processes or Library does not clear <code>hits</code>. Coming back to Find shows the last results.</p>
+    </div>
+    <div class="fn">
+      <h3>handleOpen(path, pageNumber?)</h3>
+      <p><code>invoke("open_path", { path, pageNumber: pageNumber ?? null })</code>. Find-tab clicks pass <code>hit.page_number</code>. Library clicks pass only the path, so <code>pageNumber</code> is null and Rust uses the opener plugin with no page fragment.</p>
+    </div>
+    <div class="fn">
+      <h3>openSpotlightOverlay</h3>
+      <p><code>invoke("open_spotlight_window")</code>. The promise is not awaited (<code>void invoke</code>). Used by the keydown effect. The header button that would call it is inside a JSX comment, so it is not in the page.</p>
+    </div>
+
+    <h2>Effects in <code>App</code></h2>
+    <div class="fn">
+      <h3>Mount effect (empty dependency array)</h3>
+      <p>Runs once when the dashboard mounts.</p>
+      <ul>
+        <li>Calls <code>refreshMetrics</code>, <code>loadHistory</code>, <code>loadDocuments</code>, <code>loadRoots</code>.</li>
+        <li><code>refreshMetrics</code> is <code>Promise.all</code> of <code>get_system_info</code> and <code>get_processes_info</code>. A <code>cancelled</code> flag ignores results if the effect cleaned up.</li>
+        <li>Repeats metrics every 2000 ms.</li>
+        <li>Repeats the clock every 1000 ms.</li>
+        <li>Subscribes to <code>activity-changed</code>, <code>index-progress</code>, and <code>index-done</code>.</li>
+        <li>Cleanup clears both intervals and unsubscribes. <code>loadDocuments</code> is called again from the done handler; that function closes over the latest... actually it is recreated each render but the effect captured the first <code>loadDocuments</code>. That first function only calls invoke and setState, so it is still correct. It does not read stale documents.</li>
+      </ul>
+    </div>
+    <div class="fn">
+      <h3>Query debounce</h3>
+      <p>Whenever <code>query</code> changes, wait 280 ms, then <code>runSearch(query, false)</code>. If <code>query</code> changes again, the cleanup clears the timeout. This is why a fast typist does not invoke once per key. 280 milliseconds of quiet triggers one search.</p>
+    </div>
+    <div class="fn">
+      <h3>Keydown effect</h3>
+      <p>Listens on <code>window</code> of the dashboard webview only. Ctrl or Meta plus <code>k</code>, or Ctrl/Meta plus Shift plus Space, calls <code>preventDefault</code> and <code>openSpotlightOverlay</code>. This does not fire when another application is focused. The global shortcut in Rust covers that case.</p>
+    </div>
+
+    <h2>What the dashboard draws</h2>
+    <p>Layout classes, top to bottom:</p>
+    <ul>
+      <li><code>.chrome</code> — wordmark, “Observe · Remember · Find · Navigate”, a Live dot, and the clock.</li>
+      <li><code>.rail</code> — left column.
+        <ul>
+          <li><code>.focus</code> — current <code>activity</code> or the idle sentence.</li>
+          <li><code>.performance</code> — three <code>Meter</code>s. CPU uses <code>cpu_percent</code> directly. Memory and disk use <code>percent(...)</code>.</li>
+          <li><code>.index-panel</code> — explanation text, the index button, <code>indexMessage</code>, document count, and the root list.</li>
+          <li><code>.timeline</code> — <code>history</code>. The first item is marked current when its <code>started_at</code> equals the live activity’s <code>started_at</code>.</li>
+        </ul>
+      </li>
+      <li><code>.main</code> — tabs Find, Processes, Library.
+        <ul>
+          <li>Find: search input bound to <code>query</code>, then a list of hits. Click calls <code>handleOpen</code>. Empty query shows the help empty-state. Empty hits after a search shows “No matches”.</li>
+          <li>Processes: a table. Empty array shows “Collecting process samples…”.</li>
+          <li>Library: a table of <code>documents</code>. Row click opens the path. Empty shows “No documents yet.”</li>
+        </ul>
+      </li>
+    </ul>
+    <p>The Find tab does not call <code>preview_file</code>. Only Spotlight does. Clicking a hit in the dashboard opens the file immediately.</p>
+
+    <h2>Functions in <code>SpotlightWindow.tsx</code></h2>
+    <div class="fn">
+      <h3>formatBytes</h3>
+      <p>Same idea as the dashboard helper. Shown in the preview meta only when <code>preview.size &gt; 0</code>. The quick preview sets size 0, so the size appears after <code>preview_file</code> returns a real size.</p>
+    </div>
+    <div class="fn">
+      <h3>escapeRegExp</h3>
+      <p>Escapes regex metacharacters so a query token like <code>c++</code> does not break <code>highlightPreview</code>.</p>
+    </div>
+    <div class="fn">
+      <h3>highlightSnippet</h3>
+      <p>Same marker logic as the dashboard, for the result rows.</p>
+    </div>
+    <div class="fn">
+      <h3>highlightPreview(content, query)</h3>
+      <p>Splits the query into tokens of length ≥ 2, builds one case-insensitive regex, splits the preview text, and wraps exact token matches in <code>&lt;mark&gt;</code>. This is a second highlighter. It does not understand stemming. If FTS matched <code>running</code> because you typed <code>run</code>, this function looks for the literal token <code>run</code> and may not mark <code>running</code>.</p>
+    </div>
+    <div class="fn">
+      <h3>hitToQuickPreview(hit, query)</h3>
+      <p>Builds a <code>FilePreview</code> from the hit so the right pane updates before <code>preview_file</code> returns. Content is the snippet without ⟦ ⟧.</p>
+    </div>
+    <div class="fn">
+      <h3>hide</h3>
+      <p><code>invoke("hide_spotlight")</code>.</p>
+    </div>
+    <div class="fn">
+      <h3>runSearch</h3>
+      <p>Increments <code>searchSeq</code>. If a slower older request returns after a newer one, the sequence numbers differ and the old rows are discarded. That is the “stale response” check. Empty query clears hits, active index, and preview without calling Rust. Otherwise invokes <code>search_files</code> and sets <code>active</code> to 0 so the first hit is selected.</p>
+    </div>
+    <div class="fn">
+      <h3>loadPreview</h3>
+      <p>Sets the quick preview immediately, increments <code>previewSeq</code>, then invokes <code>preview_file</code> with camelCase keys <code>lineStart</code>, <code>lineEnd</code>, <code>pageNumber</code>, <code>slideNumber</code>. If a newer preview was requested, the late response is ignored. On failure, the quick preview stays.</p>
+    </div>
+    <div class="fn">
+      <h3>openHit</h3>
+      <p><code>open_path</code> with the hit’s path and page, then <code>hide</code>. Enter, row click, and the Open button all use this.</p>
+    </div>
+
+    <h2>Effects and keyboard in Spotlight</h2>
+    <ul>
+      <li>On mount: add <code>spotlight-root</code>, focus the input after 40 ms, listen for <code>spotlight-shown</code> to focus again. Cleanup removes the class and the listener.</li>
+      <li>Query changes: search after 220 ms of quiet. Slightly faster than the dashboard’s 280 ms.</li>
+      <li><code>hits</code> or <code>active</code> changes: preview after 80 ms. Moving the arrow key retriggers this.</li>
+      <li>Key listener on capture phase (<code>true</code>): Escape hides. ArrowDown and ArrowUp move <code>active</code> inside the list. Enter opens <code>hits[active]</code>.</li>
+    </ul>
+    <p>Clicking the backdrop (the element with class <code>spotlight-backdrop</code>, only when the event target is that element itself) hides the window. Clicks inside the dialog do not.</p>
+    <p><code>isDocumentPreview</code> is true when the file type matches <code>pdf</code>, <code>doc</code>, <code>docx</code>, <code>ppt</code>, <code>pptx</code>, <code>txt</code>, <code>md</code>, or <code>markdown</code>. That toggles the CSS class <code>is-document</code> on the sheet. It does not change which command is called.</p>
+
+    <h2>CSS, only as far as behavior</h2>
+    <p><code>App.css</code> is presentation. The structural facts that affect behavior:</p>
+    <ul>
+      <li>The dashboard is a column: <code>.app</code> → <code>.chrome</code> + <code>.workspace</code>. The workspace is a row: <code>.rail</code> + <code>.main</code>. The body is <code>overflow: hidden</code> and the tables scroll inside <code>.table-wrap</code>.</li>
+      <li><code>.spotlight-root</code> on the document makes the overlay window’s page transparent so the Tauri transparent window shows the rounded dialog instead of a white rectangle.</li>
+      <li><code>.hit-mark</code> is the highlight color for both snippet marks and preview marks.</li>
+      <li><code>.is-active</code> on a spotlight row is the keyboard selection. <code>.is-selected</code> on a process row is the mouse selection. They are unrelated.</li>
+    </ul>
+
+    <footer class="page-foot"><a href="rust-shell.html">Next: the Rust shell</a></footer>
+  </main>
+</body>
+</html>
