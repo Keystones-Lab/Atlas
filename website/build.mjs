@@ -8,7 +8,7 @@
 //   GA_MEASUREMENT_ID         Google Analytics 4 ID, "G-…". Analytics is off without it.
 //   GOOGLE_SITE_VERIFICATION  Search Console HTML-tag verification code.
 //   MS_STORE_ID               Microsoft Store product ID; shows "Get it from Microsoft".
-//   HUNCH_REPO                GitHub repository of the app. Default: Ayuussshhh/Atlas_working
+//   HUNCH_REPO                GitHub repository of the app. Default: Keystones-Lab/hunch
 //   GITHUB_TOKEN              Raises the GitHub API rate limit for frequent builds.
 //   CHANGELOG_FILE            Read the changelog from a local file instead (for previews).
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -16,7 +16,7 @@ import { extname, join } from "node:path";
 import { marked } from "marked";
 
 const env = process.env;
-const REPO = env.HUNCH_REPO || "Ayuussshhh/Atlas_working";
+const REPO = env.HUNCH_REPO || "Keystones-Lab/hunch";
 const SITE_URL = (
   env.SITE_URL ||
   (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000")
