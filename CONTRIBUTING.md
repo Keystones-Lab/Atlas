@@ -32,7 +32,14 @@ cargo test --manifest-path src-tauri/Cargo.toml -- --ignored
 
 - `main` is always releasable.
 - Work on a feature branch (`embeddings`, `website`, `fix/pdf-pages`, and so on) and open a pull request into `main`.
-- Releases are cut by pushing a `v*` tag from `main`. The Release workflow builds the Windows installer as a draft release.
+- Add a line under **Unreleased** in `CHANGELOG.md` for anything users will notice.
+
+## Releasing
+
+1. `node scripts/release.mjs 0.2.0` bumps every version number and turns **Unreleased** in the changelog into `0.2.0`.
+2. Commit, then `git tag v0.2.0 && git push origin main v0.2.0`.
+3. The Release workflow builds the installers and creates a **draft** GitHub release, using the changelog section as its notes. Install it on a clean PC, then click **Publish**.
+4. Publishing rebuilds the website, so the download button and changelog page update. See `docs/MICROSOFT_STORE.md` for the Store submission.
 
 ## Good first issues
 

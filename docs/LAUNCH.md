@@ -8,9 +8,11 @@ The goal is GitHub stars, downloads and contributors. The plan follows three rul
 
 ## Before launch (checklist)
 
-- [ ] Merge `embeddings` and `website` into `main`
-- [ ] Push tag `v0.2.0`, check the draft release installs on a clean Windows PC, then publish it
-- [ ] Turn on GitHub Pages; add the GA4 ID, Search Console and the sitemap (see `website/README.md`)
+- [ ] Merge `embeddings` and `launch-kit` into `main`
+- [ ] Move the website into its own repository and deploy it on Vercel (see that repo's README); add the GA4 ID, Search Console and the sitemap
+- [ ] Add the Vercel deploy hook as the `VERCEL_DEPLOY_HOOK` secret in this repo, so publishing a release refreshes the site
+- [ ] `node scripts/release.mjs 0.2.0`, tag `v0.2.0`, check the draft release installs on a clean Windows PC, then publish it
+- [ ] Submit to the Microsoft Store (`docs/MICROSOFT_STORE.md`); a Store listing builds trust and stops SmartScreen warnings
 - [ ] README: put a GIF of the demo at the very top, plus the website link and a Download badge
 - [ ] Repo settings: description, website URL, topics (`semantic-search`, `embeddinggemma`, `gemma`, `tauri`, `rust`, `windows`, `desktop-search`, `local-first`, `privacy`)
 - [ ] Open 5–10 issues labelled `good first issue`
