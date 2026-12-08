@@ -1,6 +1,6 @@
 # Hunch website
 
-The marketing site for [Hunch](https://github.com/Ayuussshhh/Atlas_working), the private AI file search app for Windows. It is plain HTML and CSS. A small build script fills in the download link, version and changelog from the app's GitHub repository.
+The marketing site for [Hunch](https://github.com/Keystones-Lab/hunch), the private AI file search app for Windows. It is plain HTML and CSS. A small build script fills in the download link, version and changelog from the app's GitHub repository.
 
 ```
 src/          pages and assets; {{TOKENS}} are filled at build time
