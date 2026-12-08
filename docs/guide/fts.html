@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Atlas guide — FTS</title>
+  <title>Hunch guide — FTS</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <p class="brand">Atlas guide <span>full-text search</span></p>
+    <p class="brand">Hunch guide <span>full-text search</span></p>
     <nav class="pages">
       <a href="index.html">Start</a>
       <a href="architecture.html">Architecture</a>
@@ -37,7 +37,7 @@
     <pre>word "manipul"  →  row 12, row 90, row 441
 word "bit"      →  row 12, row 15</pre>
     <p>A query looks up the words and intersects the lists. It does not re-read every PDF.</p>
-    <p>“Indexing” in Atlas means two different jobs that people mix up:</p>
+    <p>“Indexing” in Hunch means two different jobs that people mix up:</p>
     <ul>
       <li><strong>File indexing</strong> — walk the disk, extract text, insert rows. That is <code>index_machine_with_progress</code>.</li>
       <li><strong>The FTS index</strong> — the word lists FTS5 maintains when you <code>INSERT</code> into <code>chunks_fts</code>. You do not build those lists yourself. The insert does it.</li>

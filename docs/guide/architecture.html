@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Atlas guide — architecture</title>
+  <title>Hunch guide — architecture</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <p class="brand">Atlas guide <span>architecture</span></p>
+    <p class="brand">Hunch guide <span>architecture</span></p>
     <nav class="pages">
       <a href="index.html">Start</a>
       <a href="architecture.html" aria-current="page">Architecture</a>
@@ -37,7 +37,7 @@
       <li>Starts the executable. <code>main.rs</code> calls <code>files_lib::run()</code>.</li>
       <li>Opens two webview windows. Both load the same URL in development, or the same built files from <code>dist</code> in a release build.</li>
     </ol>
-    <p>The webview is Chromium-like. It runs your React code. It cannot open <code>atlas.db</code> by itself. The Rust side is compiled into the same OS process and exposes functions. Those functions are the only door.</p>
+    <p>The webview is Chromium-like. It runs your React code. It cannot open <code>hunch.db</code> by itself. The Rust side is compiled into the same OS process and exposes functions. Those functions are the only door.</p>
 
     <h2>2. The two windows</h2>
     <p>Defined in <code>src-tauri/tauri.conf.json</code>.</p>
@@ -48,13 +48,13 @@
       <tbody>
         <tr>
           <td><code>main</code></td>
-          <td>The Atlas dashboard, title “Atlas”, 1280×800, minimum 960×640.</td>
+          <td>The Hunch dashboard, title “Hunch”, 1280×800, minimum 960×640.</td>
           <td><code>App</code></td>
           <td>Normal window. Starts visible.</td>
         </tr>
         <tr>
           <td><code>spotlight</code></td>
-          <td>The search overlay, title “Atlas Spotlight”, 1000×620.</td>
+          <td>The search overlay, title “Hunch Spotlight”, 1000×620.</td>
           <td><code>SpotlightWindow</code></td>
           <td><code>visible: false</code> at launch. No title-bar decorations. Transparent. Always on top. Skips the taskbar. Centered. Does not take focus until Rust shows it.</td>
         </tr>

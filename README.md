@@ -1,22 +1,20 @@
-# Atlas
+# Hunch
 
-**Observe · Remember · Find · Navigate**
+Find the file you half remember. Hunch searches inside the documents, PDFs, slides, photos and recordings on your Windows PC, by what they mean and by the exact words in them. It runs entirely on your computer, using Google's EmbeddingGemma.
 
-Atlas is a desktop app for your Windows PC that helps you stay aware of what you’re working on, remember the files on your machine, and find them again in seconds — even when you only remember a phrase inside a document, not the file name.
-
-If you’ve ever thought *“I know I wrote this somewhere…”* and then spent ages digging through folders, Atlas is built for that moment.
+Hunch used to be called Atlas. Existing indexes are imported automatically on first launch.
 
 ---
 
 ## What problem does it solve?
 
-Most of us keep important things in Documents, Desktop, Downloads, or OneDrive — notes, PDFs, presentations, code, and random files. Windows search often only helps if you remember the **file name**. Atlas goes further: it looks **inside** your files, so you can search by the words you actually remember.
+Most of us keep important things in Documents, Desktop, Downloads, or OneDrive — notes, PDFs, presentations, code, and random files. Windows search often only helps if you remember the **file name**. Hunch goes further: it looks **inside** your files, so you can search by the words you actually remember.
 
 It also quietly keeps track of which app and window you’re using, so you can glance back at what you were focused on, and shows simple live info about how busy your computer is.
 
 ---
 
-## What can Atlas do?
+## What can Hunch do?
 
 ### Observe
 - See which app and window you are using **right now**
@@ -25,12 +23,12 @@ It also quietly keeps track of which app and window you’re using, so you can g
 ### Remember
 - Index common folders on your PC: **Documents**, **Desktop**, **Downloads**, **OneDrive**, **Pictures**, **Music**, and **Videos**
 - Remember everyday file types such as text, PDFs, Word docs, PowerPoint decks, and common code files
-- After the first scan, updates are smarter — Atlas mostly picks up **new or changed** files instead of starting from scratch every time
+- After the first scan, updates are smarter — Hunch mostly picks up **new or changed** files instead of starting from scratch every time
 
 ### Find
 - Search by a phrase you remember from *inside* a file — not just the name
 - See helpful snippets so you know why a result matched
-- Open the file from the result (and for PDFs, jump closer to the right page when Atlas knows it)
+- Open the file from the result (and for PDFs, jump closer to the right page when Hunch knows it)
 
 ### Navigate
 - Call up **Spotlight** from anywhere on your PC with a keyboard shortcut
@@ -45,22 +43,22 @@ It also quietly keeps track of which app and window you’re using, so you can g
 
 ## Set up local semantic search on Windows
 
-Atlas uses Google's EmbeddingGemma 2 for documents and media. Install the Python runtime once from the repository root. These commands use PowerShell and Python 3.12.
+Hunch uses Google's EmbeddingGemma 2 for documents and media. Install the Python runtime once from the repository root. These commands use PowerShell and Python 3.12.
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r src-tauri/embedding-requirements.txt
-$env:ATLAS_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
+$env:HUNCH_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
 npm run tauri dev
 ```
 
-For an installed copy, set the user environment variable `ATLAS_PYTHON` to that interpreter's absolute path before starting Atlas. Development builds detect the project's `.venv`. Installed builds fall back to `python` from PATH. The first index update downloads the model weights to the Hugging Face cache. Inference runs on the PC. To use a populated cache offline, set `HF_HUB_OFFLINE=1`.
+For an installed copy, set the user environment variable `HUNCH_PYTHON` to that interpreter's absolute path before starting Hunch. Development builds detect the project's `.venv`. Installed builds fall back to `python` from PATH. The first index update downloads the model weights to the Hugging Face cache. Inference runs on the PC. To use a populated cache offline, set `HF_HUB_OFFLINE=1`.
 
-Choose **Update index** once after upgrading. Atlas imports the old catalog and focus history when it finds the previous database, then builds vectors for the files it can still read. You can browse the Library and search during conversion.
+Choose **Update index** once after upgrading. Hunch imports the old catalog and focus history when it finds the previous database, then builds vectors for the files it can still read. You can browse the Library and search during conversion.
 
 ### How search works
 
-Atlas runs two searches for every query and merges them:
+Hunch runs two searches for every query and merges them:
 
 | | Keyword search (SQLite FTS5, BM25) | Meaning search (EmbeddingGemma 2) |
 |---|---|---|
@@ -68,13 +66,13 @@ Atlas runs two searches for every query and merges them:
 | Works on | Text | Text, images, audio and video |
 | Needs | Nothing | The local Python runtime and model |
 
-The two ranked lists are combined with Reciprocal Rank Fusion, so a passage both methods agree on comes first. Keyword search is always on. If Python or the model is missing, Atlas indexes files for keywords only and embeds them on a later **Update index** once the model is available. The model loads in the background at startup, and search uses it as soon as it is ready. Each later update re-embeds changed files. Search compares your query with passages, slides, PDF text, images, audio (WAV, FLAC, MP3, OGG), and up to eight frames sampled across each video. Image-only PDFs currently have a filename or extraction notice. Files larger than 80 MB are skipped.
+The two ranked lists are combined with Reciprocal Rank Fusion, so a passage both methods agree on comes first. Keyword search is always on. If Python or the model is missing, Hunch indexes files for keywords only and embeds them on a later **Update index** once the model is available. The model loads in the background at startup, and search uses it as soon as it is ready. Each later update re-embeds changed files. Search compares your query with passages, slides, PDF text, images, audio (WAV, FLAC, MP3, OGG), and up to eight frames sampled across each video. Image-only PDFs currently have a filename or extraction notice. Files larger than 80 MB are skipped.
 
-Closing the dashboard minimizes it so Spotlight remains available. Restore it from the taskbar. Choose **Quit Atlas** in the dashboard to exit.
+Closing the dashboard minimizes it so Spotlight remains available. Restore it from the taskbar. Choose **Quit Hunch** in the dashboard to exit.
 
 ## How do you use it?
 
-1. **Open Atlas**
+1. **Open Hunch**
 2. Click **Index this PC** (later it may say **Update index**) and let it finish in the background — you can keep using the app while it works
 3. Search from the **Find** tab, or open **Spotlight** anytime
 4. Type a phrase you remember → pick a result → **Open** the file
@@ -82,13 +80,13 @@ Closing the dashboard minimizes it so Spotlight remains available. Restore it fr
 
 ### Spotlight shortcut
 
-Try one of these (Atlas uses the first one that works on your PC):
+Try one of these (Hunch uses the first one that works on your PC):
 
 - **Ctrl + Windows + Space**
 - **Ctrl + Shift + Space**
 - **Alt + Space**
 
-Press **Esc** to close Spotlight. If no shortcut registers, use the **Spotlight** button inside Atlas.
+Press **Esc** to close Spotlight. If no shortcut registers, use the **Spotlight** button inside Hunch.
 
 ---
 
@@ -100,10 +98,10 @@ Anyone who works with lots of files on a Windows PC — students, writers, devel
 - see what they were just focused on
 - keep a light eye on how hard the machine is working
 
-You don’t need to be technical to use it. If you can search Google, you can use Atlas.
+You don’t need to be technical to use it. If you can search Google, you can use Hunch.
 
 ---
 
 ## In short
 
-Atlas is your personal map of what’s on your computer and what you’ve been doing with it — so finding things again feels natural, not like a scavenger hunt.
+Hunch is your personal map of what’s on your computer and what you’ve been doing with it — so finding things again feels natural, not like a scavenger hunt.

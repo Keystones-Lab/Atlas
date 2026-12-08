@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Atlas guide — SQLite</title>
+  <title>Hunch guide — SQLite</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <p class="brand">Atlas guide <span>SQLite</span></p>
+    <p class="brand">Hunch guide <span>SQLite</span></p>
     <nav class="pages">
       <a href="index.html">Start</a>
       <a href="architecture.html">Architecture</a>
@@ -27,26 +27,26 @@
   </header>
   <main class="wrap">
     <h1>SQLite: the file, the tables, and every statement</h1>
-    <p class="lede">All lasting memory in Atlas is one SQLite file. This page is the schema and the exact SQL that reads and writes it. FTS gets its own page because the virtual table behaves differently from a normal table.</p>
+    <p class="lede">All lasting memory in Hunch is one SQLite file. This page is the schema and the exact SQL that reads and writes it. FTS gets its own page because the virtual table behaves differently from a normal table.</p>
 
     <h2>Where the file is</h2>
     <p><code>database.rs</code> defines:</p>
-    <pre>pub const DB_PATH: &amp;str = "database/atlas.db";</pre>
+    <pre>pub const DB_PATH: &amp;str = "database/hunch.db";</pre>
     <p><code>pub</code> means other modules can use the name. <code>const</code> means the text is fixed at compile time. <code>&amp;str</code> is the type: borrowed text, not a growable <code>String</code>.</p>
-    <p>The path is relative. In <code>tauri dev</code>, the working directory is usually the project folder, so the file appears at <code>Atlas_working/database/atlas.db</code>. A packaged app uses whatever directory the process starts in, which may not be your project folder. That is a real limitation, written up on the upgrade page.</p>
+    <p>The path is relative. In <code>tauri dev</code>, the working directory is usually the project folder, so the file appears at <code>Hunch_working/database/hunch.db</code>. A packaged app uses whatever directory the process starts in, which may not be your project folder. That is a real limitation, written up on the upgrade page.</p>
     <p><code>rusqlite</code> is compiled with the <code>bundled</code> feature in <code>Cargo.toml</code>. SQLite’s C library is compiled into the app. You do not install SQLite separately on the machine.</p>
 
     <h2><code>open_connection</code></h2>
     <p>Signature: <code>pub fn open_connection(path: &amp;str) -&gt; Result&lt;Connection&gt;</code>.</p>
     <p><code>path</code> is an input. The output is not a string. It is rusqlite’s <code>Result</code>: either a live <code>Connection</code> or a database error.</p>
     <ol>
-      <li><code>Path::new(path).parent()</code> asks for the folder part. For <code>"database/atlas.db"</code> that is <code>"database"</code>. The return type is <code>Option</code>, so the answer might be missing.</li>
+      <li><code>Path::new(path).parent()</code> asks for the folder part. For <code>"database/hunch.db"</code> that is <code>"database"</code>. The return type is <code>Option</code>, so the answer might be missing.</li>
       <li><code>if let Some(parent)</code> is not a loop. It runs the block once if a parent exists. <code>None</code> skips the block.</li>
       <li>If the parent name is not empty, <code>create_dir_all</code> creates <code>database/</code>. If that fails, <code>expect</code> crashes the caller with <code>"failed to create database directory"</code>.</li>
       <li><code>Connection::open(path)</code> opens the file, or creates an empty SQLite file if it is missing. The <code>?</code> returns the error to the caller if open fails.</li>
       <li><code>pragma_update</code> sets <code>journal_mode</code> to <code>WAL</code> and <code>busy_timeout</code> to <code>5000</code> milliseconds. The <code>let _ =</code> means “ignore the result of the pragma.” If the pragma fails, the connection is still returned.</li>
     </ol>
-    <p>WAL writes changes to a <code>-wal</code> file beside the database and checkpoints them into <code>atlas.db</code> later. You may see <code>atlas.db-wal</code> and <code>atlas.db-shm</code> while the app is running. Those are part of the database. Deleting them while the app is open can corrupt it.</p>
+    <p>WAL writes changes to a <code>-wal</code> file beside the database and checkpoints them into <code>hunch.db</code> later. You may see <code>hunch.db-wal</code> and <code>hunch.db-shm</code> while the app is running. Those are part of the database. Deleting them while the app is open can corrupt it.</p>
 
     <h2><code>init</code></h2>
     <pre>pub fn init() -&gt; Result&lt;Connection&gt; {
@@ -65,7 +65,7 @@
     </div>
 
     <h2>Table: <code>documents</code></h2>
-    <p>One row per file path Atlas has indexed at least once.</p>
+    <p>One row per file path Hunch has indexed at least once.</p>
     <table>
       <thead><tr><th>Column</th><th>SQL type</th><th>Meaning</th></tr></thead>
       <tbody>
@@ -107,7 +107,7 @@
         <tr><td><code>event_type</code></td><td>Always <code>"active_window"</code> in the current writer.</td></tr>
       </tbody>
     </table>
-    <p><code>process_id</code> exists on the Rust struct and is used to ignore Atlas, but it is not a column. It is not stored.</p>
+    <p><code>process_id</code> exists on the Rust struct and is used to ignore Hunch, but it is not a column. It is not stored.</p>
 
     <h2>Table: <code>schema_meta</code></h2>
     <p>A tiny key/value table. The only key written today is <code>fts_version</code>. Value <code>3</code> means “the current FTS column list is the one in <code>migrate</code>.”</p>

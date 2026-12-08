@@ -92,7 +92,7 @@ pub fn recent_activity(conn: &Connection, limit: i64) -> SqlResult<Vec<ActivityE
     Ok(events)
 }
 
-/// Poll the OS in the background. Skips Atlas itself so focus is never "files | files".
+/// Poll the OS in the background. Skips Hunch itself so focus is never "files | files".
 /// Emits `activity-changed` only when the focused *external* window changes.
 pub fn start_tracker(app: AppHandle, db: Arc<Mutex<Connection>>) {
     let our_pid = std::process::id() as u64;
@@ -107,7 +107,7 @@ pub fn start_tracker(app: AppHandle, db: Arc<Mutex<Connection>>) {
                 continue;
             };
 
-            // Atlas is focused — keep showing the last external window; do not overwrite.
+            // Hunch is focused — keep showing the last external window; do not overwrite.
             if event.process_id == Some(our_pid) {
                 continue;
             }

@@ -60,7 +60,10 @@ impl Drop for Worker {
 
 impl Worker {
     fn start() -> Result<Self, String> {
-        let python = std::env::var_os("ATLAS_PYTHON").unwrap_or_else(|| {
+        // HUNCH_PYTHON names the interpreter; ATLAS_PYTHON is the name used before the rename.
+        let python = std::env::var_os("HUNCH_PYTHON")
+            .or_else(|| std::env::var_os("ATLAS_PYTHON"))
+            .unwrap_or_else(|| {
             #[cfg(debug_assertions)]
             {
                 let relative = if cfg!(windows) {
@@ -86,7 +89,7 @@ impl Worker {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
-            .map_err(|e| format!("Cannot start the embedding runtime. Check ATLAS_PYTHON: {e}"))?;
+            .map_err(|e| format!("Cannot start the embedding runtime. Check HUNCH_PYTHON: {e}"))?;
         let mut worker = Worker {
             input: child.stdin.take().ok_or("Missing embedding input")?,
             output: BufReader::new(child.stdout.take().ok_or("Missing embedding output")?),

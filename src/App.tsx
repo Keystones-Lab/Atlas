@@ -354,14 +354,14 @@ function App() {
         <div className="chrome-brand">
           <img
             className="brand-mark"
-            src="/book.png"
+            src="/hunch.svg"
             alt=""
             width={28}
             height={28}
           />
           <div>
-            <h1>Atlas</h1>
-            <p className="chrome-tag">Observe · Remember · Find · Navigate</p>
+            <h1>Hunch</h1>
+            <p className="chrome-tag">Search inside your files</p>
           </div>
         </div>
         <div className="chrome-meta">
@@ -375,7 +375,7 @@ function App() {
             <kbd>Win</kbd>
             <kbd>Space</kbd>
           </button> */}
-          <button className="btn-ghost" onClick={() => void invoke("quit_atlas")}>Quit Atlas</button>
+          <button className="btn-ghost" onClick={() => void invoke("quit_app")}>Quit Hunch</button>
           <SemanticChip />
           <span className="status">
             <span className="status-dot" />
@@ -412,7 +412,7 @@ function App() {
               <div className="focus-body idle">
                 <p className="focus-app">Waiting for focus</p>
                 <p className="focus-title">
-                  Switch to another app — Atlas tracks the foreground window.
+                  Switch to another app and Hunch shows it here.
                 </p>
               </div>
             )}
@@ -548,7 +548,7 @@ function App() {
               </div>
               <p>
                 {mainTab === "search"
-                  ? "Global Spotlight: Ctrl+Win+Space (works while Atlas is in the background)"
+                  ? "Spotlight: Ctrl+Win+Space, even while Hunch is in the background"
                   : mainTab === "processes"
                     ? "Top CPU consumers · live sample"
                     : "Indexed file catalog · click to open"}
@@ -586,8 +586,8 @@ function App() {
                       <p>
                         Click <strong>Update index</strong> (or Index this PC
                         once), then press{" "}
-                        <strong>Ctrl+Win+Space</strong> anytime — even when
-                        Atlas is minimized — for Spotlight with file preview.
+                        <strong>Ctrl+Win+Space</strong> from any app to open
+                        Spotlight, even while Hunch is minimized.
                       </p>
                     </div>
                   </li>

@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Atlas guide — upgrade and reuse</title>
+  <title>Hunch guide — upgrade and reuse</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <p class="brand">Atlas guide <span>upgrade and reuse</span></p>
+    <p class="brand">Hunch guide <span>upgrade and reuse</span></p>
     <nav class="pages">
       <a href="index.html">Start</a>
       <a href="architecture.html">Architecture</a>
@@ -63,19 +63,19 @@ let hits = indexer::search(&amp;conn, "bit manipulation", 40)?;</pre>
     <p>Two windows are optional. A single-window app can ignore spotlight and still call <code>search_files</code> and <code>index_files</code>. If you drop the spotlight window, remove the shortcut handler’s assumption that a window labeled <code>spotlight</code> exists, or <code>get_webview_window</code> will simply find nothing and the shortcut will do nothing. That failure is silent because the code uses <code>if let Some(win)</code>.</p>
 
     <h2>If you only want the database file</h2>
-    <p>Another tool can open <code>database/atlas.db</code> with any SQLite client while Atlas is closed. With Atlas open, WAL still allows readers. The useful tables are <code>documents</code>, <code>chunks</code>, and <code>activity_events</code>. Query <code>chunks_fts</code> with <code>MATCH</code>, not with <code>LIKE</code> on <code>content</code>, if you want the index. Example you can paste into the <code>sqlite3</code> shell:</p>
+    <p>Another tool can open <code>database/hunch.db</code> with any SQLite client while Hunch is closed. With Hunch open, WAL still allows readers. The useful tables are <code>documents</code>, <code>chunks</code>, and <code>activity_events</code>. Query <code>chunks_fts</code> with <code>MATCH</code>, not with <code>LIKE</code> on <code>content</code>, if you want the index. Example you can paste into the <code>sqlite3</code> shell:</p>
     <pre>SELECT path, snippet(chunks_fts, 0, '[', ']', '…', 12)
 FROM chunks_fts
 WHERE chunks_fts MATCH 'manipulation'
 LIMIT 10;</pre>
-    <p>Do not INSERT into the shadow tables FTS5 creates. Insert into <code>chunks_fts</code> the way <code>insert_chunk</code> does, or let Atlas do it.</p>
+    <p>Do not INSERT into the shadow tables FTS5 creates. Insert into <code>chunks_fts</code> the way <code>insert_chunk</code> does, or let Hunch do it.</p>
 
     <h2>Gaps that matter before you trust this with more data</h2>
     <p>These are behaviors of the current code, not hypotheticals. Changing them is the upgrade path.</p>
 
     <div class="fn">
       <h3>The database path is relative</h3>
-      <p><code>DB_PATH</code> is <code>"database/atlas.db"</code>. A dev run from the project folder and a double-clicked <code>.exe</code> can create two different files. For a real install, resolve a path with Tauri’s app data directory API inside <code>setup</code>, pass that path into <code>open_connection</code>, and use the same path in the index thread and in <code>search_files</code> / <code>preview_file</code>. Today those call sites each mention <code>DB_PATH</code>. Change the constant or replace every call. Missing one call means search reads a different file than the indexer writes.</p>
+      <p><code>DB_PATH</code> is <code>"database/hunch.db"</code>. A dev run from the project folder and a double-clicked <code>.exe</code> can create two different files. For a real install, resolve a path with Tauri’s app data directory API inside <code>setup</code>, pass that path into <code>open_connection</code>, and use the same path in the index thread and in <code>search_files</code> / <code>preview_file</code>. Today those call sites each mention <code>DB_PATH</code>. Change the constant or replace every call. Missing one call means search reads a different file than the indexer writes.</p>
     </div>
     <div class="fn">
       <h3>FTS version bumps do not refill the index</h3>
@@ -151,7 +151,7 @@ LIMIT 10;</pre>
     </ol>
     <p>That is the seam the current code was built around. Extraction is the only format-specific step. Storage, FTS, search, and the UI already speak in chunks and hits.</p>
 
-    <footer class="page-foot">Start page: <a href="index.html">index.html</a>. Open this folder in a browser. The guide is static files. It is not served by Atlas.</footer>
+    <footer class="page-foot">Start page: <a href="index.html">index.html</a>. Open this folder in a browser. The guide is static files. It is not served by Hunch.</footer>
   </main>
 </body>
 </html>

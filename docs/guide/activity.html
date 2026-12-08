@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Atlas guide — activity</title>
+  <title>Hunch guide — activity</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <p class="brand">Atlas guide <span>activity.rs</span></p>
+    <p class="brand">Hunch guide <span>activity.rs</span></p>
     <nav class="pages">
       <a href="index.html">Start</a>
       <a href="architecture.html">Architecture</a>
@@ -66,13 +66,13 @@
     </div>
     <div class="fn">
       <h3>start_tracker(app, db)</h3>
-      <p>Called once from <code>setup</code>. Captures Atlas’s own PID with <code>std::process::id()</code> as <code>u64</code>. Spawns a thread and returns immediately. The thread:</p>
+      <p>Called once from <code>setup</code>. Captures Hunch’s own PID with <code>std::process::id()</code> as <code>u64</code>. Spawns a thread and returns immediately. The thread:</p>
       <ol>
         <li>Keeps <code>last_fingerprint: Option&lt;(application, title, path)&gt;</code>, starting at <code>None</code>.</li>
         <li>Loops forever.</li>
         <li>Sleeps 750 milliseconds. The first sample is therefore at least 750 ms after startup.</li>
         <li>Calls <code>get_active_window</code>. On error, <code>continue</code>. No row is written. The UI is not told.</li>
-        <li>If <code>process_id</code> equals Atlas’s PID, <code>continue</code>. Focusing Atlas does not overwrite the “active window” card and does not insert a row. The last external window stays on screen. That is why the card does not say “files” while you click around the dashboard.</li>
+        <li>If <code>process_id</code> equals Hunch’s PID, <code>continue</code>. Focusing Hunch does not overwrite the “active window” card and does not insert a row. The last external window stays on screen. That is why the card does not say “files” while you click around the dashboard.</li>
         <li>Build a fingerprint tuple of application, title, and path. If it equals the last one, <code>continue</code>. Sitting in the same window does not insert a new row every 750 ms.</li>
         <li>Take a new timestamp. Clone the event, set <code>started_at</code> to that timestamp.</li>
         <li>Lock the shared mutex. On success, close open events, then insert. On lock failure, skip the write. The emit below still happens.</li>
@@ -88,7 +88,7 @@
 
     <h2>What this is not</h2>
     <ul>
-      <li>It is not file indexing. A Word window titled “report.docx” may put that name in <code>window_title</code>, but Atlas does not parse the title into a document path and does not add it to <code>documents</code>.</li>
+      <li>It is not file indexing. A Word window titled “report.docx” may put that name in <code>window_title</code>, but Hunch does not parse the title into a document path and does not add it to <code>documents</code>.</li>
       <li>It does not feed FTS. Activity rows are never searched by Spotlight.</li>
       <li>It shares the mutex with <code>list_documents</code> and <code>get_recent_activity</code>. A long lock holder would delay the tracker’s write. The tracker’s own critical section is two short SQL statements. Search and preview do not use this mutex, so typing does not wait on this loop.</li>
     </ul>

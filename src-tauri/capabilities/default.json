@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for Atlas windows",
+  "description": "Capability for Hunch windows",
   "windows": ["main", "spotlight"],
   "permissions": [
     "core:default",
