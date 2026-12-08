@@ -26,7 +26,7 @@ It also quietly keeps track of which app and window you’re using, so you can g
 - After the first scan, updates are smarter — Hunch mostly picks up **new or changed** files instead of starting from scratch every time
 
 ### Find
-- Search by a phrase you remember from *inside* a file — not just the name
+- Search by a phrase you remember from *inside* a file, not just the name
 - See helpful snippets so you know why a result matched
 - Open the file from the result (and for PDFs, jump closer to the right page when Hunch knows it)
 
