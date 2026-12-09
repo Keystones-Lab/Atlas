@@ -1,9 +1,29 @@
 import { useEffect, useRef, useState } from "react";
-import SemanticChip from "./SemanticChip";
+import { SemanticPill } from "./SemanticChip";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import "./App.css";
+import "./Onboarding.css";
 import { useFileSearch } from "./useFileSearch";
+import { useSemanticStatus } from "./useSemanticStatus";
+import { onboarding, useAiSetup, useAppInfo } from "./useAppInfo";
+import Onboarding, { Keys } from "./Onboarding";
+import AiSearchCard from "./AiSearchCard";
+
+const EXAMPLES = [
+  "meeting notes about the budget",
+  "how to set up the printer",
+  "photo of a receipt",
+  "voice note about the deposit",
+];
+
+function greeting(date: Date) {
+  const hour = date.getHours();
+  if (hour < 5) return "Working late";
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
 
 interface SystemInfo {
   cpu_percent: number;
@@ -166,6 +186,19 @@ function App() {
   const [mainTab, setMainTab] = useState<MainTab>("search");
   const [indexing, setIndexing] = useState(false);
   const [indexMessage, setIndexMessage] = useState<string | null>(null);
+  const [documentTotal, setDocumentTotal] = useState(0);
+  const semantic = useSemanticStatus();
+  const setup = useAiSetup(semantic.refresh);
+  const { info, setAutostart } = useAppInfo();
+  const [onboardingStep, setOnboardingStep] = useState<number | null>(() => (onboarding.done() ? null : 0));
+  const shortcut = info?.shortcut ?? null;
+  const indexFraction =
+    progress && progress.phase === "indexing" && progress.total ? progress.scanned / progress.total : null;
+
+  function closeOnboarding() {
+    onboarding.finish();
+    setOnboardingStep(null);
+  }
 
   const documentRequest = useRef(0);
   const documentLimit = useRef(400);
@@ -179,6 +212,7 @@ function App() {
         setHasMore(rows.length > limit);
         setDocuments(rows.slice(0, limit));
       }
+      setDocumentTotal(await invoke<number>("document_count"));
     } catch (error) {
       if (request === documentRequest.current) setIndexMessage(String(error));
     }
@@ -375,8 +409,12 @@ function App() {
             <kbd>Win</kbd>
             <kbd>Space</kbd>
           </button> */}
+          <button className="btn-ghost" onClick={() => setOnboardingStep(0)}>Getting started</button>
           <button className="btn-ghost" onClick={() => void invoke("quit_app")}>Quit Hunch</button>
-          <SemanticChip />
+          <SemanticPill
+            status={setup.running ? { ...semantic, state: "loading", stage: "Setting up AI search", progress: null } : semantic}
+            onClick={() => setOnboardingStep(2)}
+          />
           <span className="status">
             <span className="status-dot" />
             Live
@@ -444,9 +482,8 @@ function App() {
           <section className="index-panel">
             <div className="section-label">Remember</div>
             <p className="index-copy">
-              Search documents, pictures, music, and videos by meaning with
-              EmbeddingGemma 2. Update once to convert an older index.
-              Later updates process new or changed files.
+              Hunch reads your files once to build a private index on this
+              PC. Updates only read new and changed files.
             </p>
             <button
               type="button"
@@ -475,7 +512,7 @@ function App() {
             {indexing && progress?.current_path && progress.phase === "indexing" ? (
               <p className="index-path" title={progress.current_path}>{progress.current_path}</p>
             ) : null}
-            <p className="index-meta">{documents.length}{hasMore ? "+" : ""} documents remembered</p>
+            <p className="index-meta">{documentTotal.toLocaleString()} files remembered</p>
             {indexRoots.length > 0 ? (
               <ul className="root-list">
                 {indexRoots.map((root) => (
@@ -548,7 +585,9 @@ function App() {
               </div>
               <p>
                 {mainTab === "search"
-                  ? "Spotlight: Ctrl+Win+Space, even while Hunch is in the background"
+                  ? shortcut
+                    ? `Search from any app with ${shortcut.join("+")}, even while Hunch is minimized`
+                    : "Search your files by meaning or by exact words"
                   : mainTab === "processes"
                     ? "Top CPU consumers · live sample"
                     : "Indexed file catalog · click to open"}
@@ -581,14 +620,42 @@ function App() {
               <ul className={stale ? "hit-list is-stale" : "hit-list"} aria-busy={searching}>
                 {query.trim() === "" ? (
                   <li className="hit-empty">
-                    <div className="empty-state">
-                      <h3>Search your machine</h3>
-                      <p>
-                        Click <strong>Update index</strong> (or Index this PC
-                        once), then press{" "}
-                        <strong>Ctrl+Win+Space</strong> from any app to open
-                        Spotlight, even while Hunch is minimized.
+                    <div className="home">
+                      <h2 className="home-title">{greeting(clock)}.</h2>
+                      <p className="home-sub">
+                        {documentTotal > 0
+                          ? "What are you looking for? Describe it in your own words."
+                          : "Index your files once, then describe what you are looking for."}
                       </p>
+                      <div className="home-stats">
+                        <div>
+                          <strong>{documentTotal.toLocaleString()}</strong>
+                          <span>files remembered</span>
+                        </div>
+                        <div>
+                          <strong>{semantic.state === "ready" ? "On" : semantic.state === "loading" ? "Starting" : setup.running ? "Installing" : "Off"}</strong>
+                          <span>AI search</span>
+                        </div>
+                        <div>
+                          {shortcut ? <Keys keys={shortcut} /> : <strong>—</strong>}
+                          <span>search from any app</span>
+                        </div>
+                      </div>
+                      {documentTotal === 0 && !indexing ? (
+                        <div className="home-cta">
+                          <button type="button" className="btn-primary btn-large" onClick={handleIndex}>Index this PC</button>
+                          <span>Reads your Documents, Desktop, Downloads and media folders. Your files stay where they are.</span>
+                        </div>
+                      ) : null}
+                      {semantic.state !== "ready" ? <AiSearchCard status={semantic} setup={setup} /> : null}
+                      {documentTotal > 0 ? (
+                        <div className="home-examples">
+                          <span>Try</span>
+                          {EXAMPLES.map(example => (
+                            <button key={example} type="button" onClick={() => setQuery(example)}>{example}</button>
+                          ))}
+                        </div>
+                      ) : null}
                     </div>
                   </li>
                 ) : hits.length === 0 && searching ? (
@@ -726,6 +793,22 @@ function App() {
           </div>
         </main>
       </div>
+      {onboardingStep !== null ? (
+        <Onboarding
+          initialStep={onboardingStep}
+          roots={indexRoots}
+          documents={documentTotal}
+          indexing={indexing}
+          indexMessage={indexMessage}
+          indexFraction={indexFraction}
+          onIndex={handleIndex}
+          status={semantic}
+          setup={setup}
+          info={info}
+          setAutostart={setAutostart}
+          onClose={closeOnboarding}
+        />
+      ) : null}
     </div>
   );
 }

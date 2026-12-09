@@ -43,16 +43,23 @@ It also quietly keeps track of which app and window you’re using, so you can g
 
 ## Set up local semantic search on Windows
 
-Hunch uses Google's EmbeddingGemma 2 for documents and media. Install the Python runtime once from the repository root. These commands use PowerShell and Python 3.12.
+Hunch uses Google's EmbeddingGemma 2 for documents and media. Keyword search works straight after install. To add AI search, choose **Turn on AI search** in the app, either during first-run setup or from the status chip at the top right. Hunch then:
+
+1. Finds Python 3.12 (3.11, 3.13 and 3.14 also work). If none is installed, it links to Python 3.12 in the Microsoft Store.
+2. Creates a private environment in its data folder, `%LOCALAPPDATA%\com.keystoneslab.hunch\ai-runtime`, and installs the pinned packages from `src-tauri/embedding-requirements.txt`.
+3. Downloads the model weights (about 1.5 GB) to the Hugging Face cache once, showing progress.
+
+After that, inference runs on the PC and needs no internet connection. The model starts loading as soon as Hunch opens, so it is usually ready by the first search.
+
+For development, create the environment yourself. Development builds detect the project's `.venv`:
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r src-tauri/embedding-requirements.txt
-$env:HUNCH_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
 npm run tauri dev
 ```
 
-For an installed copy, set the user environment variable `HUNCH_PYTHON` to that interpreter's absolute path before starting Hunch. Development builds detect the project's `.venv`. Installed builds fall back to `python` from PATH. The first index update downloads the model weights to the Hugging Face cache. Inference runs on the PC. To use a populated cache offline, set `HF_HUB_OFFLINE=1`.
+To use another interpreter, set the user environment variable `HUNCH_PYTHON` to its absolute path. It takes priority over the environment Hunch installs.
 
 Choose **Update index** once after upgrading. Hunch imports the old catalog and focus history when it finds the previous database, then builds vectors for the files it can still read. You can browse the Library and search during conversion.
 

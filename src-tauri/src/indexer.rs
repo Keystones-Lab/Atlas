@@ -676,7 +676,7 @@ where
                 Ok(()) => true,
                 Err(error) => {
                     notice = Some(format!(
-                        "EmbeddingGemma 2 is unavailable, so files were indexed for keyword search only. {error}"
+                        "AI search is off, so new files were indexed for keywords only. They get AI search on the next update after it is turned on. {error}"
                     ));
                     false
                 }

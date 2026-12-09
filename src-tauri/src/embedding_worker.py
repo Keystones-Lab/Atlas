@@ -1,12 +1,85 @@
-"""Local EmbeddingGemma 2 inference. Standard output is the JSON-lines protocol."""
+"""Local EmbeddingGemma 2 inference. Standard output is the JSON-lines protocol.
+
+Before {"ready": true} the worker reports what it is doing, so the app can show
+it: {"stage": "...", "progress": 0.42 or null}. Libraries print to stderr only.
+"""
 
 import json
+import os
 import sys
+import threading
 from contextlib import redirect_stdout
+
+REPO = "google/embeddinggemma-2"
+REVISION = "f9972ac22e696a105c482202646979e33e4b5a1e"
+OUT = sys.stdout
 
 
 def reply(value):
-    print(json.dumps(value, allow_nan=False), flush=True)
+    OUT.write(json.dumps(value, allow_nan=False) + "\n")
+    OUT.flush()
+
+
+def stage(message, progress=None):
+    reply({"stage": message, "progress": progress})
+
+
+def folder_bytes(folder):
+    """Bytes on disk under the model's cache folder, counting each file once."""
+    total = 0
+    for root, _, files in os.walk(folder):
+        for name in files:
+            path = os.path.join(root, name)
+            try:
+                if not os.path.islink(path):
+                    total += os.path.getsize(path)
+            except OSError:
+                pass
+    return total
+
+
+def ensure_downloaded():
+    """Return True when the weights were already cached, downloading them otherwise."""
+    from huggingface_hub import constants, try_to_load_from_cache
+
+    if isinstance(try_to_load_from_cache(REPO, "model.safetensors", revision=REVISION), str):
+        return True
+
+    from huggingface_hub import HfApi, snapshot_download
+
+    stage("Downloading the AI model")
+    try:
+        info = HfApi().model_info(REPO, revision=REVISION, files_metadata=True)
+        expected = sum(sibling.size or 0 for sibling in info.siblings or [])
+    except Exception:
+        expected = 0
+    folder = os.path.join(constants.HF_HUB_CACHE, "models--" + REPO.replace("/", "--"))
+    start = folder_bytes(folder) if os.path.isdir(folder) else 0
+    finished = threading.Event()
+    failure = []
+
+    def download():
+        try:
+            snapshot_download(REPO, revision=REVISION)
+        except Exception as error:  # reported below
+            failure.append(error)
+        finally:
+            finished.set()
+
+    threading.Thread(target=download, daemon=True).start()
+    reported = None
+    while not finished.wait(0.5):
+        if expected:
+            done = max(0, folder_bytes(folder) - start)
+            progress = round(min(done / expected, 0.99), 3)
+            if progress != reported:
+                reported = progress
+                stage("Downloading the AI model", progress)
+    if failure:
+        raise RuntimeError(
+            f"Could not download EmbeddingGemma 2. Check your internet connection. ({failure[0]})"
+        )
+    return False
 
 
 def video_input(path):
@@ -38,21 +111,36 @@ def video_input(path):
     }}}
 
 
+def load():
+    stage("Loading AI libraries")
+    try:
+        import huggingface_hub  # noqa: F401
+        import torch
+        from sentence_transformers import SentenceTransformer
+    except ImportError as error:
+        reply({"error": f"The AI libraries are not installed ({error.name or error}).", "code": "setup"})
+        return None
+
+    cached = ensure_downloaded()
+    stage("Loading the AI model")
+    torch.set_num_threads(min(4, torch.get_num_threads()))
+    dtype = torch.bfloat16 if torch.cuda.is_available() and torch.cuda.is_bf16_supported() else torch.float32
+    # A cached model loads without asking the Hub for updates: faster, and it works offline.
+    model = SentenceTransformer(REPO, revision=REVISION, model_kwargs={"dtype": dtype}, local_files_only=cached)
+    stage("Warming up")
+    # The first encode allocates buffers. Doing it now keeps the user's first search fast.
+    model.encode("warm up", prompt_name="SearchQuery", normalize_embeddings=True, truncate_dim=256, show_progress_bar=False)
+    return model
+
+
 def main():
     try:
         with redirect_stdout(sys.stderr):
-            import torch
-            from sentence_transformers import SentenceTransformer
-
-            torch.set_num_threads(min(4, torch.get_num_threads()))
-            dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float32
-            model = SentenceTransformer(
-                "google/embeddinggemma-2",
-                revision="f9972ac22e696a105c482202646979e33e4b5a1e",
-                model_kwargs={"dtype": dtype},
-            )
+            model = load()
     except Exception as error:
         reply({"error": f"Could not load EmbeddingGemma 2: {error}"})
+        return
+    if model is None:
         return
     reply({"ready": True})
     for line in sys.stdin:
