@@ -6,6 +6,17 @@ To release, run `node scripts/release.mjs <version>`. It turns **Unreleased** in
 
 ## [Unreleased]
 
+### Added
+- **Turn on AI search with one click.** Hunch sets up its own private Python environment and downloads the model, with progress, so there is no terminal and no environment variable to set. If Python is missing, it links to Python 3.12 in the Microsoft Store.
+- **First-run setup** that walks through what Hunch reads, turning on AI search and trying the search shortcut. Open it again from **Getting started**.
+- **Start Hunch when you sign in**, minimized, so search is ready when you need it.
+- A home screen with how many files Hunch remembers, whether AI search is on, and example searches to try.
+
+### Changed
+- The AI model starts loading as soon as Hunch opens, loads from the local cache without checking the internet, and warms up before its first search. The first search after startup is about five times faster.
+- While the model loads, the status chip shows each step, with a percentage while it downloads.
+- The search shortcut shown in the app is the one Windows actually registered, even when another app took Ctrl + Win + Space.
+
 ## [0.1.4] - 2026-12-08
 
 ### Added
