@@ -1,5 +1,6 @@
 use sysinfo::{Disks, System};
 mod activity;
+mod ai_setup;
 mod database;
 mod embeddings;
 mod indexer;
@@ -14,6 +15,28 @@ use tauri::{Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 struct IndexingFlag(AtomicBool);
+/// True while setup_ai is installing, so a second click does not start another install.
+struct SetupFlag(AtomicBool);
+/// The Spotlight shortcut that was registered, such as "ctrl+super+space".
+struct SpotlightShortcut(Mutex<Option<String>>);
+
+const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+
+/// Whether Windows starts Hunch at sign-in, through the per-user Run key.
+fn autostart_enabled() -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        return std::process::Command::new("reg")
+            .args(["query", RUN_KEY, "/v", "Hunch"])
+            .creation_flags(0x08000000)
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+    }
+    #[allow(unreachable_code)]
+    false
+}
 
 #[derive(Serialize)]
 struct SystemInfo {
@@ -242,6 +265,14 @@ fn list_documents(
     indexer::list_documents(&conn, i64::from(limit.unwrap_or(400))).map_err(|e| e.to_string())
 }
 
+/// How many files are in the index, for the dashboard's welcome screen.
+#[tauri::command]
+fn document_count(db: State<'_, Arc<Mutex<Connection>>>) -> Result<i64, String> {
+    let conn = db.lock().map_err(|e| e.to_string())?;
+    conn.query_row("SELECT COUNT(*) FROM documents", [], |r| r.get(0))
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 async fn search_files(app: tauri::AppHandle, query: String) -> Result<Vec<SearchHit>, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -310,6 +341,97 @@ fn semantic_status() -> embeddings::Status {
     embeddings::status()
 }
 
+/// Start loading the AI model again, for example after the user installed Python.
+#[tauri::command]
+fn start_semantic() {
+    embeddings::start_in_background();
+}
+
+/// Install AI search: a private Python environment with the pinned packages.
+/// Progress arrives as "ai-setup" events; the model then starts loading.
+#[tauri::command]
+fn setup_ai(app: tauri::AppHandle, flag: State<'_, Arc<SetupFlag>>) -> Result<(), String> {
+    let flag = flag.inner().clone();
+    if flag.0.swap(true, Ordering::SeqCst) {
+        return Err("AI search is already being set up".into());
+    }
+    let data = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+    std::thread::spawn(move || {
+        let emit = |event: ai_setup::SetupEvent| {
+            let _ = app.emit("ai-setup", event);
+        };
+        match ai_setup::install(&data, &emit) {
+            Ok(_) => {
+                emit(ai_setup::SetupEvent {
+                    step: "done",
+                    message: "AI libraries installed".into(),
+                    detail: None,
+                    code: None,
+                });
+                embeddings::start_in_background();
+            }
+            Err(error) => emit(error),
+        }
+        flag.0.store(false, Ordering::SeqCst);
+    });
+    Ok(())
+}
+
+#[derive(Serialize)]
+struct AppInfo {
+    version: String,
+    /// Keys of the registered Spotlight shortcut, such as ["Ctrl", "Win", "Space"].
+    shortcut: Option<Vec<String>>,
+    autostart: bool,
+    /// Whether AI search has a Python runtime to start, installed or configured.
+    ai_installed: bool,
+}
+
+#[tauri::command]
+fn app_info(app: tauri::AppHandle, shortcut: State<'_, SpotlightShortcut>) -> AppInfo {
+    let keys = shortcut.0.lock().ok().and_then(|s| s.clone()).map(|s| {
+        s.split('+')
+            .map(|key| match key {
+                "ctrl" => "Ctrl".to_string(),
+                "super" => "Win".to_string(),
+                "shift" => "Shift".to_string(),
+                "alt" => "Alt".to_string(),
+                "space" => "Space".to_string(),
+                other => other.to_uppercase(),
+            })
+            .collect()
+    });
+    AppInfo {
+        version: app.package_info().version.to_string(),
+        shortcut: keys,
+        autostart: autostart_enabled(),
+        ai_installed: embeddings::python_path().is_some(),
+    }
+}
+
+/// Start Hunch minimized when the user signs in to Windows, or stop doing so.
+#[tauri::command]
+fn set_autostart(enabled: bool) -> Result<bool, String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let mut command = std::process::Command::new("reg");
+        if enabled {
+            command.args(["add", RUN_KEY, "/v", "Hunch", "/t", "REG_SZ", "/f", "/d"])
+                .arg(format!("\"{}\" --minimized", exe.display()));
+        } else {
+            command.args(["delete", RUN_KEY, "/v", "Hunch", "/f"]);
+        }
+        let output = command.creation_flags(0x08000000).output().map_err(|e| e.to_string())?;
+        if !output.status.success() && enabled {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+    }
+    let _ = enabled;
+    Ok(autostart_enabled())
+}
+
 #[tauri::command]
 fn quit_app(app: tauri::AppHandle) {
     app.exit(0);
@@ -320,6 +442,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(Arc::new(IndexingFlag(AtomicBool::new(false))))
+        .manage(Arc::new(SetupFlag(AtomicBool::new(false))))
+        .manage(SpotlightShortcut(Mutex::new(None)))
         .setup(|app| {
             let path = app.path().app_local_data_dir()?.join("hunch.db");
             // Earlier builds were called Atlas: on first launch, import the first of their databases found.
@@ -338,17 +462,18 @@ pub fn run() {
             let conn = database::init(&path, &legacy)?;
             app.manage(path);
 
-            // Load EmbeddingGemma in the background when there are vectors to
-            // search. Until it is ready, search answers from the keyword index.
-            let has_vectors = conn
-                .query_row("SELECT EXISTS(SELECT 1 FROM gemma2_vectors)", [], |r| r.get(0))
-                .unwrap_or(false);
-            if has_vectors {
-                std::thread::spawn(|| {
-                    if let Err(error) = embeddings::ensure_ready() {
-                        eprintln!("Semantic search unavailable, using keywords only: {error}");
-                    }
-                });
+            // Load EmbeddingGemma as soon as Hunch starts, so it is ready by the
+            // first search. Until then, search answers from the keyword index.
+            embeddings::set_managed_python(ai_setup::python_in(&ai_setup::env_dir(
+                &app.path().app_local_data_dir()?,
+            )));
+            embeddings::start_in_background();
+
+            // Started by Windows at sign-in: stay out of the way until needed.
+            if std::env::args().any(|arg| arg == "--minimized") {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.minimize();
+                }
             }
 
             let db = Arc::new(Mutex::new(conn));
@@ -387,6 +512,9 @@ pub fn run() {
                     match app.global_shortcut().register(shortcut) {
                         Ok(()) => {
                             println!("Spotlight shortcut registered: {shortcut}");
+                            if let Ok(mut current) = app.state::<SpotlightShortcut>().0.lock() {
+                                *current = Some(shortcut.to_string());
+                            }
                             registered_any = true;
                             break;
                         }
@@ -422,12 +550,17 @@ pub fn run() {
             debug_list_files,
             index_files,
             list_documents,
+            document_count,
             search_files,
             preview_file,
             open_path,
             open_spotlight_window,
             hide_spotlight,
             semantic_status,
+            start_semantic,
+            setup_ai,
+            app_info,
+            set_autostart,
             quit_app
         ])
         .run(tauri::generate_context!())

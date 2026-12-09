@@ -8,6 +8,21 @@ import { emit } from "@tauri-apps/api/event";
 const params = new URLSearchParams(location.search);
 const view = params.get("view") ?? "spotlight";
 const query = params.get("q") ?? "";
+// AI search state: ready, setup, loading, download, installing or nopython.
+const ai = params.get("ai") ?? "ready";
+// Show first-run setup at this step (0 to 3); leave out for the dashboard.
+const onboard = params.get("onboard");
+const fresh = params.get("docs") === "0";
+if (onboard === null) localStorage.setItem("hunch.onboarded", "1");
+else localStorage.removeItem("hunch.onboarded");
+const semantic: Record<string, object> = {
+  ready: { state: "ready", message: null },
+  setup: { state: "unavailable", code: "setup", message: "AI search is not set up yet." },
+  nopython: { state: "unavailable", code: "setup", message: "AI search is not set up yet." },
+  installing: { state: "unavailable", code: "setup", message: "AI search is not set up yet." },
+  loading: { state: "loading", stage: "Loading the AI model", progress: null, message: null },
+  download: { state: "loading", stage: "Downloading the AI model", progress: 0.42, message: null },
+};
 const BACKSLASH = String.fromCharCode(92);
 const win = (p: string) => p.split("/").join(BACKSLASH);
 const home = "C:/Users/Sam";
@@ -64,8 +79,11 @@ mockIPC((cmd, args) => {
       const h = Object.values(results).flat().find((x) => x.path === a.path)!;
       return { ...h, size: 48211, query: a.query, content: previews[h.name] ?? h.snippet.replace(/⟦|⟧/g, "") };
     }
-    case "semantic_status": return { state: "ready", message: null };
-    case "list_documents": return docs;
+    case "semantic_status": return semantic[ai];
+    case "list_documents": return fresh ? [] : docs;
+    case "document_count": return fresh ? 0 : 5812;
+    case "app_info": return { version: "0.1.4", shortcut: ["Ctrl", "Win", "Space"], autostart: true, ai_installed: ai !== "setup" };
+    case "set_autostart": return (args as { enabled: boolean }).enabled;
     case "get_index_roots": return ["Documents", "Desktop", "Downloads", "OneDrive", "Pictures", "Music", "Videos"].map((d) => win(`${home}/${d}`));
     case "get_system_info": return { cpu_percent: 23.4, used_memory: 9.1 * 2 ** 30, total_memory: 16 * 2 ** 30, used_disk: 301 * 2 ** 30, total_disk: 476 * 2 ** 30 };
     case "get_processes_info": return [];
@@ -85,7 +103,20 @@ async function start() {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, query);
       input.dispatchEvent(new Event("input", { bubbles: true }));
     }
-    if (view === "dashboard") {
+    if (ai === "installing") {
+      void emit("ai-setup", { step: "packages", message: "Downloading AI libraries. This can take 5 to 15 minutes.", detail: "torch", code: null });
+    }
+    if (ai === "nopython") {
+      void emit("ai-setup", { step: "error", message: "Hunch needs Python 3.12 for AI search. Install it, then choose Try again.", detail: null, code: "no_python" });
+    }
+    // Walk the first-run setup forward to the requested step.
+    const clickText = (labels: string) =>
+      [...document.querySelectorAll("button")]
+        .find((b) => labels.split("|").some((label) => b.textContent?.trim().startsWith(label)))
+        ?.click();
+    const steps = ["Get started", "Start indexing|Update and continue", "Continue"];
+    steps.slice(0, Number(onboard ?? 0)).forEach((label, i) => setTimeout(() => clickText(label), 150 * (i + 1)));
+    if (view === "dashboard" && !fresh && onboard === null && params.get("progress") !== "0") {
       void emit("index-progress", {
         phase: "indexing", total: 5812, scanned: 3904, indexed: 212, skipped: 3678,
         current_path: win(`${home}/Documents/Uni/Lectures/Week 9 - Retrieval.pdf`),
