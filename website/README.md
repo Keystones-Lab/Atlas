@@ -27,7 +27,8 @@ npm run preview        # builds, then serves dist/ at http://localhost:3000
 
 | Variable | What it does |
 |---|---|
-| `GA_MEASUREMENT_ID` | Google Analytics 4 ID (`G-…`). Analytics and its cookie banner only appear when this is set. |
+| `GTM_ID` | Google Tag Manager container (`GTM-…`). Defaults to `GTM-N7TMFFBS`; set `off` to remove it. It loads on every page with Consent Mode v2, and the cookie banner grants `analytics_storage`. Add the GA4 tag inside GTM. |
+| `GA_MEASUREMENT_ID` | Google Analytics 4 ID (`G-…`), loaded directly. Only used when GTM is off. |
 | `GOOGLE_SITE_VERIFICATION` | The `content` value of Search Console's HTML-tag verification. |
 | `MS_STORE_ID` | Microsoft Store product ID. Shows a "Get it from Microsoft" button once Hunch is live on the Store. |
 | `SITE_URL` | Only needed to override the domain used in canonical links and the sitemap. By default it uses Vercel's production domain (your custom domain once you add one). |

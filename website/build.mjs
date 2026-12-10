@@ -5,7 +5,10 @@
 // CHANGELOG.md (for the changelog page). Settings, all optional:
 //
 //   SITE_URL                  Public origin. On Vercel it defaults to the production domain.
-//   GA_MEASUREMENT_ID         Google Analytics 4 ID, "G-…". Analytics is off without it.
+//   GTM_ID                    Google Tag Manager container, "GTM-…". Default: GTM-N7TMFFBS.
+//                             Set it to "off" to drop the container.
+//   GA_MEASUREMENT_ID         Google Analytics 4 ID, "G-…". Used only when GTM is off;
+//                             with GTM, set up the GA4 tag inside the container.
 //   GOOGLE_SITE_VERIFICATION  Search Console HTML-tag verification code.
 //   MS_STORE_ID               Microsoft Store product ID; shows "Get it from Microsoft".
 //   HUNCH_REPO                GitHub repository of the app. Default: Keystones-Lab/hunch
@@ -23,6 +26,7 @@ const SITE_URL = (
 ).replace(/\/+$/, "");
 const GITHUB = `https://github.com/${REPO}`;
 const isProduction = env.VERCEL_ENV === "production";
+const GTM_ID = /^GTM-[A-Z0-9]+$/.test(env.GTM_ID ?? "") ? env.GTM_ID : env.GTM_ID ? "" : "GTM-N7TMFFBS";
 
 const escape = (text) =>
   String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -102,6 +106,24 @@ function renderChangelog() {
 const tokens = {
   SITE_URL,
   GITHUB,
+  // Goes right after <head>. Consent Mode v2 starts "denied" (or "granted" for a
+  // visitor who already accepted), then the GTM container loads.
+  GOOGLE_TAG: GTM_ID
+    ? `<script>
+  window.hunchTagManager = true;
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  var hunchConsent = null;
+  try { hunchConsent = localStorage.getItem("hunch-analytics-consent"); } catch (e) {}
+  gtag("consent", "default", {
+    ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied",
+    analytics_storage: hunchConsent === "granted" ? "granted" : "denied",
+    wait_for_update: 500
+  });
+  dataLayer.push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+  </script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=${GTM_ID}"></script>`
+    : "",
   GA_MEASUREMENT_ID: /^G-[A-Z0-9]+$/.test(env.GA_MEASUREMENT_ID ?? "") ? env.GA_MEASUREMENT_ID : "",
   SITE_VERIFICATION: env.GOOGLE_SITE_VERIFICATION
     ? `<meta name="google-site-verification" content="${escape(env.GOOGLE_SITE_VERIFICATION)}">`
