@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  {{GOOGLE_TAG}}
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy | Hunch</title>
+  <meta name="description" content="What the Hunch website and the Hunch app collect. The app collects nothing; the website counts visits with Google Analytics, and sets cookies only with your consent.">
+  <link rel="canonical" href="{{SITE_URL}}/privacy">
+  {{SITE_VERIFICATION}}
+  <link rel="icon" href="/assets/hunch.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+</head>
+<body>
+  <header class="nav">
+    <div class="container">
+      <a class="logo" href="/"><img src="/assets/hunch.svg" alt="" width="28" height="28">Hunch</a>
+      <nav class="nav-links" aria-label="Main">
+        <a class="hide-sm" href="/#features">Features</a>
+        <a href="/changelog">Changelog</a>
+        <a class="hide-sm" href="{{GITHUB}}" data-track="github_click">GitHub</a>
+        <a class="button button-primary button-small" href="{{DOWNLOAD_URL}}" data-track="download_click">Download</a>
+      </nav>
+    </div>
+  </header>
+  <main class="page">
+    <article class="narrow prose">
+      <h1>Privacy</h1>
+      <p class="date">Updated 10 December 2026</p>
+
+      <h2>The Hunch app</h2>
+      <p>The Hunch desktop app does not collect, send or share any data. Your file index, focus history and searches are stored in a database on your PC. The EmbeddingGemma model runs on your PC. The only network request the app makes is a one-time download of the model weights from Hugging Face, which you can skip by installing them yourself and setting <code>HF_HUB_OFFLINE=1</code>.</p>
+
+      <h2>This website</h2>
+      <p>This website uses Google Tag Manager and Google Analytics 4 to count visits and clicks on the download and GitHub buttons. That helps us see which pages are useful. We do not use advertising features.</p>
+      <p>If you accept the cookie banner, Google Analytics sets cookies to tell repeat visits apart and processes your IP address. If you decline, no analytics cookies are set: Google receives only cookieless signals, such as that a page was viewed, which it uses for aggregate counts.</p>
+      <p>To change your choice, clear this site's data in your browser and reload the page. Google's own policy is at <a href="https://policies.google.com/privacy">policies.google.com/privacy</a>.</p>
+      <p>The website is hosted on Vercel, which processes your IP address to deliver pages and protect against abuse. See <a href="https://vercel.com/legal/privacy-policy">Vercel's privacy policy</a>.</p>
+
+      <h2>Contact</h2>
+      <p>Questions? Open an issue on <a href="{{GITHUB}}/issues">GitHub</a>.</p>
+    </article>
+  </main>
+  <footer class="footer">
+    <div class="container">
+      <a class="logo" href="/"><img src="/assets/hunch.svg" alt="" width="24" height="24">Hunch</a>
+      <nav aria-label="Footer">
+        <a href="/changelog">Changelog</a>
+        <a href="/semantic-vs-keyword-search">How search works</a>
+        <a href="/privacy">Privacy</a>
+        <a href="{{GITHUB}}">GitHub</a>
+        <a href="{{GITHUB}}/issues">Report a bug</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

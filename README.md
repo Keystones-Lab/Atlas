@@ -2,6 +2,8 @@
 
 Find the file you half remember. Hunch searches inside the documents, PDFs, slides, photos and recordings on your Windows PC, by what they mean and by the exact words in them. It runs entirely on your computer, using Google's EmbeddingGemma.
 
+**Website:** [hunch.ayushhh.me](https://hunch.ayushhh.me) · [Guides](https://hunch.ayushhh.me/#guides) · [Changelog](https://hunch.ayushhh.me/changelog)
+
 Hunch used to be called Atlas. Existing indexes are imported automatically on first launch.
 
 ---
@@ -27,7 +29,7 @@ It also quietly keeps track of which app and window you’re using, so you can g
 - Stay up to date on its own: after the first index, Hunch watches your folders and indexes new, changed, renamed and deleted files within seconds. It also catches up on changes made while it was closed
 
 ### Find
-- Search by a phrase you remember from *inside* a file — not just the name
+- Search by a phrase you remember from *inside* a file, not just the name
 - See helpful snippets so you know why a result matched
 - Open the file from the result (and for PDFs, jump closer to the right page when Hunch knows it)
 
