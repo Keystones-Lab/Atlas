@@ -1,0 +1,22 @@
+name: Refresh website
+
+# Rebuild the website on Vercel when a release is published, so the download
+# button and changelog page show it. Add the Vercel deploy hook URL as the
+# repository secret VERCEL_DEPLOY_HOOK (Vercel → Project → Settings → Git → Deploy Hooks).
+on:
+  release:
+    types: [published, edited, deleted]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Vercel deploy hook
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "VERCEL_DEPLOY_HOOK is not set; skipping."
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK"

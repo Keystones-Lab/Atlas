@@ -1,11 +1,12 @@
 name: Release
 
-# Push a tag such as v0.2.0 to build the Windows installer and attach it to a
-# draft GitHub Release. Review the draft, then publish it.
+# 1. node scripts/release.mjs 0.2.0   (bumps versions, stamps CHANGELOG.md)
+# 2. commit, then push the tag:  git tag v0.2.0 && git push origin main v0.2.0
+# This builds the installers and creates a DRAFT release with the changelog as
+# notes. Test the installer, then click Publish on GitHub.
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch:
 
 permissions:
   contents: write
@@ -13,6 +14,9 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,17 +27,33 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+
+      - name: Check version and read release notes
+        run: node scripts/changelog-section.mjs "${GITHUB_REF_NAME#v}" > release-notes.md
+
       - run: npm ci
       - run: cargo test --manifest-path src-tauri/Cargo.toml
-      - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tagName: ${{ github.ref_name }}
-          releaseName: Atlas ${{ github.ref_name }}
-          releaseBody: |
-            Download `Atlas_*_x64-setup.exe` below and run it.
 
-            Keyword search works straight away. For meaning search (EmbeddingGemma), see
-            https://github.com/Ayuussshhh/Atlas_working#set-up-local-semantic-search-on-windows
-          releaseDraft: true
+      - name: Build installers
+        run: npm run tauri build
+
+      - name: Collect installers
+        run: |
+          mkdir out
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe out/
+          cp src-tauri/target/release/bundle/msi/*.msi out/
+
+      # Microsoft Store needs an offline installer that bundles WebView2.
+      - name: Build offline installer (Microsoft Store)
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          npm run tauri bundle -- --bundles nsis --config src-tauri/tauri.microsoftstore.conf.json
+          cp "src-tauri/target/release/bundle/nsis/Hunch_${v}_x64-setup.exe" "out/Hunch_${v}_x64_offline-setup.exe"
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -la out
+          gh release create "$GITHUB_REF_NAME" out/* --draft \
+            --title "Hunch $GITHUB_REF_NAME" --notes-file release-notes.md

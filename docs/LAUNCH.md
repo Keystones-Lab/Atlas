@@ -1,4 +1,4 @@
-# Atlas launch plan
+# Hunch launch plan
 
 The goal is GitHub stars, downloads and contributors. The plan follows three rules:
 
@@ -8,9 +8,11 @@ The goal is GitHub stars, downloads and contributors. The plan follows three rul
 
 ## Before launch (checklist)
 
-- [ ] Merge `embeddings` and `website` into `main`
-- [ ] Push tag `v0.2.0`, check the draft release installs on a clean Windows PC, then publish it
-- [ ] Turn on GitHub Pages; add the GA4 ID, Search Console and the sitemap (see `website/README.md`)
+- [ ] Merge `embeddings` and `launch-kit` into `main`
+- [ ] Move the website into its own repository and deploy it on Vercel (see that repo's README); add the GA4 ID, Search Console and the sitemap
+- [ ] Add the Vercel deploy hook as the `VERCEL_DEPLOY_HOOK` secret in this repo, so publishing a release refreshes the site
+- [ ] `node scripts/release.mjs 0.2.0`, tag `v0.2.0`, check the draft release installs on a clean Windows PC, then publish it
+- [ ] Submit to the Microsoft Store (`docs/MICROSOFT_STORE.md`); a Store listing builds trust and stops SmartScreen warnings
 - [ ] README: put a GIF of the demo at the very top, plus the website link and a Download badge
 - [ ] Repo settings: description, website URL, topics (`semantic-search`, `embeddinggemma`, `gemma`, `tauri`, `rust`, `windows`, `desktop-search`, `local-first`, `privacy`)
 - [ ] Open 5–10 issues labelled `good first issue`
@@ -27,7 +29,7 @@ Record real screens with OBS at 1080p, then make a 16:9 version and a vertical 9
 |---|---|---|
 | 0–3s | Messy Downloads folder, scrolling forever | "I know I saved it… somewhere." |
 | 3–7s | Windows Search: "leaking sink" → no results | "Windows Search only matches words." |
-| 7–14s | Press Ctrl+Win+Space, type "how do I fix a leaking sink" → **Home repairs.docx, page 2: "replace the worn washer"** | "Atlas searches by *meaning*." |
+| 7–14s | Press Ctrl+Win+Space, type "how do I fix a leaking sink" → **Home repairs.docx, page 2: "replace the worn washer"** | "Hunch searches by *meaning*." |
 | 14–20s | Type "beach sunset" → a photo; "guitar riff" → a voice memo | "Photos. Audio. Video. Not just text." |
 | 20–25s | Type `ERR_4021` → the exact log line, highlighted | "And exact matches when you need them." |
 | 25–30s | Wi-Fi off icon, then the GitHub page | "100% on your PC. Free and open source. Link in bio." |
@@ -49,14 +51,14 @@ Post one channel per day so you can reply to every comment. Write each post in t
 
 | Day | Channel | Angle |
 |---|---|---|
-| Mon | **Show HN**: "Show HN: Atlas – private semantic file search for Windows (EmbeddingGemma + SQLite FTS5)" | Technical: hybrid search, RRF, local model |
+| Mon | **Show HN**: "Show HN: Hunch – private semantic file search for Windows (EmbeddingGemma + SQLite FTS5)" | Technical: hybrid search, RRF, local model |
 | Tue | r/LocalLLaMA | Running EmbeddingGemma locally for multimodal search |
 | Wed | r/rust and r/tauri | Building it in Rust and Tauri |
 | Thu | r/Windows11, r/software, r/opensource | "Windows Search alternative that understands meaning" |
 | Fri | X / LinkedIn thread with the 30s video; tag @GoogleDeepMind and @googledevs (the Gemma team shares community projects) | Gemma showcase |
 | Later | Product Hunt (Tuesday–Thursday), AlternativeTo listing (as an alternative to Everything / Windows Search), dev.to and Hashnode article re-using the website article | Long tail and SEO |
 
-Also submit Atlas to the `awesome-tauri`, `awesome-rust`, `awesome-selfhosted`-style and `awesome-gemma` lists.
+Also submit Hunch to the `awesome-tauri`, `awesome-rust`, `awesome-selfhosted`-style and `awesome-gemma` lists.
 
 ## What to measure
 

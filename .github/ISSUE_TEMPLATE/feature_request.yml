@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an idea for Atlas
+description: Suggest an idea for Hunch
 labels: [enhancement]
 body:
   - type: textarea

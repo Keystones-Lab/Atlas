@@ -1,8 +1,14 @@
 {
   "name": "files",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.4",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Keystones-Lab/hunch.git"
+  },
+  "homepage": "https://github.com/Keystones-Lab/hunch",
+  "bugs": "https://github.com/Keystones-Lab/hunch/issues",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -1,8 +1,10 @@
 [package]
 name = "files"
-version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
+version = "0.1.4"
+description = "Search inside your files by meaning, on Windows"
+authors = ["Keystones Lab"]
+repository = "https://github.com/Keystones-Lab/hunch"
+homepage = "https://github.com/Keystones-Lab/hunch"
 edition = "2021"
 license = "Apache-2.0"
 
