@@ -1,26 +1,47 @@
-// Google Analytics 4 with a consent banner.
-// The Measurement ID comes from the GA_MEASUREMENT_ID environment variable at
-// build time. Without it nothing is loaded and no banner is shown.
+// Analytics consent banner and click tracking.
+//
+// Two setups, chosen at build time:
+// - Google Tag Manager (GTM_ID): the container loads from <head> on every page
+//   with Consent Mode v2 set to "denied". Accepting the banner grants
+//   analytics_storage; GA4 and any other tags are configured inside GTM.
+// - Google Analytics 4 only (GA_MEASUREMENT_ID, no GTM): gtag.js loads after
+//   the visitor accepts.
+// With neither, nothing is loaded and no banner is shown.
 const GA_MEASUREMENT_ID = "{{GA_MEASUREMENT_ID}}";
 
 (function () {
-  if (!/^G-[A-Z0-9]+$/.test(GA_MEASUREMENT_ID)) return;
+  const useGtm = window.hunchTagManager === true;
+  const useGa = !useGtm && /^G-[A-Z0-9]+$/.test(GA_MEASUREMENT_ID);
+  if (!useGtm && !useGa) return;
 
   const KEY = "hunch-analytics-consent";
   window.dataLayer = window.dataLayer || [];
   function gtag() { window.dataLayer.push(arguments); }
-  window.gtag = gtag;
+  window.gtag = window.gtag || gtag;
 
-  // Consent Mode v2: everything is denied until the visitor accepts.
-  gtag("consent", "default", {
-    ad_storage: "denied",
-    ad_user_data: "denied",
-    ad_personalization: "denied",
-    analytics_storage: "denied",
-  });
+  function stored() {
+    try { return localStorage.getItem(KEY); } catch (e) { return null; }
+  }
 
-  function load() {
+  if (useGa) {
+    // Consent Mode v2: everything is denied until the visitor accepts.
+    gtag("consent", "default", {
+      ad_storage: "denied",
+      ad_user_data: "denied",
+      ad_personalization: "denied",
+      analytics_storage: "denied",
+    });
+  }
+
+  let loaded = false;
+  function grant() {
+    if (loaded) return;
+    loaded = true;
     gtag("consent", "update", { analytics_storage: "granted" });
+    if (useGtm) {
+      window.dataLayer.push({ event: "analytics_consent_granted" });
+      return;
+    }
     const s = document.createElement("script");
     s.async = true;
     s.src = "https://www.googletagmanager.com/gtag/js?id=" + GA_MEASUREMENT_ID;
@@ -30,15 +51,17 @@ const GA_MEASUREMENT_ID = "{{GA_MEASUREMENT_ID}}";
   }
 
   // Count clicks on anything marked data-track="name": downloads, GitHub, stars.
+  // With GTM the event goes to the dataLayer, and the tags in GTM respect consent.
   document.addEventListener("click", function (event) {
     const el = event.target.closest("[data-track]");
-    if (el && localStorage.getItem(KEY) === "granted") {
-      gtag("event", el.dataset.track, { link_url: el.href || "" });
-    }
+    if (!el) return;
+    const url = el.href || "";
+    if (useGtm) window.dataLayer.push({ event: el.dataset.track, link_url: url });
+    else if (stored() === "granted") gtag("event", el.dataset.track, { link_url: url });
   });
 
-  const choice = localStorage.getItem(KEY);
-  if (choice === "granted") return load();
+  const choice = stored();
+  if (choice === "granted") return grant();
   if (choice === "denied") return;
 
   const bar = document.createElement("div");
@@ -52,9 +75,9 @@ const GA_MEASUREMENT_ID = "{{GA_MEASUREMENT_ID}}";
   bar.addEventListener("click", function (event) {
     const value = event.target.dataset && event.target.dataset.choice;
     if (!value) return;
-    localStorage.setItem(KEY, value);
+    try { localStorage.setItem(KEY, value); } catch (e) {}
     bar.remove();
-    if (value === "granted") load();
+    if (value === "granted") grant();
   });
   if (document.body) document.body.appendChild(bar);
   else document.addEventListener("DOMContentLoaded", function () { document.body.appendChild(bar); });
