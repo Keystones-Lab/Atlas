@@ -16,9 +16,7 @@
   <meta property="og:url" content="{{SITE_URL}}/semantic-vs-keyword-search">
   <meta property="og:image" content="{{SITE_URL}}/assets/og.png">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="preload" href="/assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json">
@@ -28,7 +26,7 @@
     "headline": "Semantic search vs keyword search: which finds your files?",
     "description": "Where keyword search (FTS5, BM25) wins, where EmbeddingGemma semantic search wins, and why hybrid search beats both.",
     "datePublished": "2026-12-08",
-    "dateModified": "2026-12-08",
+    "dateModified": "2026-12-10",
     "author": { "@type": "Organization", "name": "Hunch contributors" },
     "image": "{{SITE_URL}}/assets/og.png",
     "mainEntityOfPage": "{{SITE_URL}}/semantic-vs-keyword-search"
@@ -51,7 +49,7 @@
   <main class="page">
     <article class="narrow prose">
       <h1>Semantic search vs keyword search: which finds your files?</h1>
-      <p class="date">Updated 8 December 2026</p>
+      <p class="date">Updated 10 December 2026</p>
 
       <p>You remember <em>what</em> a document said but not what you named it. Whether your computer can find it depends on which kind of search it runs. There are two kinds: <strong>keyword search</strong>, which matches the words you type, and <strong>semantic search</strong>, which matches what you mean.</p>
 
@@ -59,7 +57,7 @@
 
       <h2>How keyword search works</h2>
       <p>Keyword search builds an <em>inverted index</em>: a list of every word and the passages that contain it. Hunch uses SQLite's FTS5 engine for this. When you search, FTS5 looks up each word and ranks passages with <strong>BM25</strong>. BM25 scores a passage higher when your words appear in it often, and when those words are rare across your other files.</p>
-      <p>It is fast, needs no AI model and is precise. But it only knows letters, not meaning. Search for "car" and it will not find "vehicle". Search for "fix a leaking sink" and it will not find a note that says "replace the worn washer to stop a dripping tap", because the two share no words.</p>
+      <p>It is fast, needs no AI model and is precise. Windows Search works this way too (if it is missing your files, see <a href="/windows-search-not-finding-files">how to fix Windows Search</a>). But it only knows letters, not meaning. Search for "car" and it will not find "vehicle". Search for "fix a leaking sink" and it will not find a note that says "replace the worn washer to stop a dripping tap", because the two share no words.</p>
 
       <h2>How semantic search works</h2>
       <p>Semantic search uses an <strong>embedding model</strong> to turn each passage into a list of numbers, called a vector, that captures its meaning. Passages about similar ideas land close together, even if they use different words. Your query is turned into a vector the same way, and the closest passages are returned. Closeness is measured with cosine similarity.</p>
@@ -88,7 +86,7 @@
       <p>Most current search systems combine the two in some way, usually called hybrid search, because each covers the other's blind spots. It also makes Hunch sturdier. Keyword search is always available, so if the AI model is still loading or not installed, you still get results.</p>
 
       <h2>Is semantic search private?</h2>
-      <p>It depends on where the model runs. Many "AI search" tools send your files to a cloud service to compute embeddings. Hunch runs EmbeddingGemma locally through a small Python process on your own PC. Your files, the index and your queries stay on your machine.</p>
+      <p>It depends on where the model runs. Many "AI search" tools send your files to a cloud service to compute embeddings. Hunch runs EmbeddingGemma inside the app, on your own PC, and works offline once the model is downloaded. Your files, the index and your queries stay on your machine.</p>
 
       <h2>Try it</h2>
       <p>Hunch is free and open source for Windows 10 and 11. Index your folders once, then press <kbd>Ctrl</kbd> + <kbd>Win</kbd> + <kbd>Space</kbd> and type what you remember.</p>
@@ -106,6 +104,11 @@
       <nav aria-label="Footer">
         <a href="/changelog">Changelog</a>
         <a href="/semantic-vs-keyword-search">How search works</a>
+        <a href="/windows-search-not-finding-files">Fix Windows Search</a>
+        <a href="/search-inside-pdf-files-windows">Search inside PDFs</a>
+        <a href="/find-file-without-knowing-name">Find a file without its name</a>
+        <a href="/find-photos-by-description-windows">Find photos by description</a>
+        <a href="/hunch-vs-everything-vs-windows-search">Hunch vs Everything</a>
         <a href="/privacy">Privacy</a>
         <a href="{{GITHUB}}">GitHub</a>
         <a href="{{GITHUB}}/issues">Report a bug</a>

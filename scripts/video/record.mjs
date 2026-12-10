@@ -49,5 +49,5 @@ const ffmpeg = (...args) => execFileSync("ffmpeg", ["-y", "-loglevel", "error", 
 const input = ["-f", "concat", "-safe", "0", "-i", list, "-vf", "fps=30,format=yuv420p"];
 ffmpeg(...input, "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-movflags", "+faststart", join(out, "hunch-demo.mp4"));
 ffmpeg(...input, "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "36", "-row-mt", "1", join(out, "hunch-demo.webm"));
-ffmpeg("-ss", "9", "-i", join(out, "hunch-demo.mp4"), "-frames:v", "1", "-q:v", "3", join(out, "hunch-demo-poster.jpg"));
+ffmpeg("-ss", "17", "-i", join(out, "hunch-demo.mp4"), "-frames:v", "1", "-vf", "scale=1280:-2", "-q:v", "4", join(out, "hunch-demo-poster.jpg"));
 console.log(`Wrote ${out}`);

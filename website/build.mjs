@@ -107,7 +107,7 @@ const tokens = {
   SITE_URL,
   GITHUB,
   // Goes right after <head>. Consent Mode v2 starts "denied" (or "granted" for a
-  // visitor who already accepted), then the GTM container loads.
+  // visitor who already accepted). The GTM container loads after the page.
   GOOGLE_TAG: GTM_ID
     ? `<script>
   window.hunchTagManager = true;
@@ -121,8 +121,16 @@ const tokens = {
     wait_for_update: 500
   });
   dataLayer.push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
-  </script>
-  <script async src="https://www.googletagmanager.com/gtm.js?id=${GTM_ID}"></script>`
+  // Load the container once the page has rendered, so it never delays it.
+  addEventListener("load", function () {
+    setTimeout(function () {
+      var s = document.createElement("script");
+      s.async = true;
+      s.src = "https://www.googletagmanager.com/gtm.js?id=${GTM_ID}";
+      document.head.appendChild(s);
+    }, 1);
+  });
+  </script>`
     : "",
   GA_MEASUREMENT_ID: /^G-[A-Z0-9]+$/.test(env.GA_MEASUREMENT_ID ?? "") ? env.GA_MEASUREMENT_ID : "",
   SITE_VERIFICATION: env.GOOGLE_SITE_VERIFICATION
@@ -165,15 +173,39 @@ async function walk(dir) {
 }
 await walk("dist");
 
-const urls = pages
-  .map((p) => p.replace(/\\/g, "/").replace(/^dist\//, "/").replace(/index\.html$/, "").replace(/\.html$/, ""))
-  .sort();
-await mkdir("dist", { recursive: true });
+// Each page's lastmod comes from the dateModified in its JSON-LD, when it has one.
+const entries = await Promise.all(
+  pages.map(async (p) => {
+    const url = p.replace(/\\/g, "/").replace(/^dist\//, "/").replace(/index\.html$/, "").replace(/\.html$/, "");
+    const modified = (await readFile(p, "utf8")).match(/"dateModified":\s*"(\d{4}-\d{2}-\d{2})"/)?.[1];
+    return { url, modified };
+  }),
+);
+entries.sort((a, b) => a.url.localeCompare(b.url));
+
+// The demo video, listed on the home page so it can appear in video results.
+const VIDEO = `
+    <video:video>
+      <video:thumbnail_loc>${SITE_URL}/assets/video/hunch-demo-poster.jpg</video:thumbnail_loc>
+      <video:title>Hunch in 80 seconds: AI file search for Windows</video:title>
+      <video:description>Searching by meaning and by keyword, reading text in photos and scans, finding recordings, and turning on AI search with one click.</video:description>
+      <video:content_loc>${SITE_URL}/assets/video/hunch-demo.mp4</video:content_loc>
+      <video:duration>79</video:duration>
+      <video:publication_date>2026-12-10</video:publication_date>
+      <video:family_friendly>yes</video:family_friendly>
+    </video:video>`;
+
 await writeFile(
   "dist/sitemap.xml",
   `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url><loc>${SITE_URL}${u}</loc></url>`).join("\n")}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
+${entries
+  .map(({ url, modified }) => {
+    const lastmod = modified ? `<lastmod>${modified}</lastmod>` : "";
+    const video = url === "/" ? VIDEO + "\n  " : "";
+    return `  <url><loc>${SITE_URL}${url}</loc>${lastmod}${video}</url>`;
+  })
+  .join("\n")}
 </urlset>
 `,
 );

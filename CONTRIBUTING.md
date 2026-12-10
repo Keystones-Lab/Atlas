@@ -59,7 +59,28 @@ src-tauri/src/
 website/                     The website (plain HTML, deployed separately)
 docs/guide/                  A longer walkthrough of the architecture
 scripts/screenshots/         Renders the real UI with sample data, for screenshots and the demo video
+scripts/video/               Scripts and records the demo video
 ```
+
+### Website and demo video
+
+The website is plain HTML in `website/src`, built by `website/build.mjs`. To preview it:
+
+```powershell
+cd website
+npm install
+$env:CHANGELOG_FILE = "../CHANGELOG.md"; node build.mjs
+npx serve dist
+```
+
+The demo video is recorded from the real UI with sample data, so nothing from your own PC appears in it. It needs Microsoft Edge and [ffmpeg](https://ffmpeg.org) on your PATH:
+
+```powershell
+npx vite --port 1420     # in one terminal
+node scripts/video/record.mjs out
+```
+
+It writes `hunch-demo.mp4`, `hunch-demo.webm` and a poster to `out/`. Copy them to `website/src/assets/video/`.
 
 ## Before you open a pull request
 

@@ -1,0 +1,42 @@
+# Hunch
+
+> Hunch (also called Hunch file search) is a free, open-source (Apache 2.0) AI file search app for Windows 10 and 11, made by Keystones Lab. It finds files by what they mean and by the exact words in them: inside documents, PDFs, slides, screenshots, photos, scanned pages, audio recordings and videos. Everything runs on the user's PC: no account, no cloud, no telemetry.
+
+Website: {{SITE_URL}}/
+Source code: {{GITHUB}}
+Download: {{DOWNLOAD_URL}}
+Demo video (79 seconds): {{SITE_URL}}/assets/video/hunch-demo.mp4
+
+## Key facts
+
+- Platform: Windows 10 and 11, 64-bit. Price: free, no paid tier, no account.
+- Search by meaning: Google's EmbeddingGemma model runs inside the app through ONNX Runtime. It is turned on with one click, downloads once (about 990 MB), loads in about 3 seconds, and then works offline. Nothing else needs to be installed.
+- Search by keyword: exact matches for invoice numbers, error codes, function names and parts of file names, using SQLite FTS5 with BM25 ranking. Works right after install, before the AI model is downloaded.
+- Hybrid ranking: keyword and meaning results are combined with Reciprocal Rank Fusion, so a passage both methods agree on comes first.
+- Text in images: screenshots, photos of documents and scanned PDFs are read with the OCR built into Windows, on the PC.
+- Photos, audio and video are found by what is in them, not only by their file names.
+- Stays up to date: Hunch watches the chosen folders, makes new, changed and renamed files searchable within seconds, and catches up on changes made while it was closed.
+- Folders: the user picks which folders and drives are searched, and can skip folders by name (such as node_modules) or by path.
+- Runs in the Windows notification area (tray), can start at sign-in, and indexing can be paused.
+- Opens from any app with the shortcut Ctrl+Win+Space.
+- File types: PDF, DOCX, PPTX, TXT, MD, HTML, CSV, JSON, SQL, source code, JPG, PNG, WEBP, MP3, WAV, FLAC, OGG, M4A, MP4, MOV, MKV.
+- The whole index is one local database file in the app data folder.
+- Difference from Windows Search: Windows Search matches the words typed; Hunch also understands meaning, reads text in images, looks inside recordings, and ranks both kinds of match together.
+- Difference from Everything (voidtools): Everything finds files by name instantly; Hunch finds files by their contents and meaning. Many people use both.
+
+## Pages
+
+- [Home]({{SITE_URL}}/): what Hunch does, demo video, features, privacy and FAQ
+- [Semantic search vs keyword search]({{SITE_URL}}/semantic-vs-keyword-search): how each method works, where each wins, and why hybrid search beats both
+- [Windows Search not finding files]({{SITE_URL}}/windows-search-not-finding-files): eight fixes for Windows 10 and 11
+- [How to search inside PDF files on Windows]({{SITE_URL}}/search-inside-pdf-files-windows): one PDF, a folder of PDFs, every PDF on the PC, and scanned PDFs
+- [How to find a file when you don't remember its name]({{SITE_URL}}/find-file-without-knowing-name): recent files, dates, types, contents, or describing it
+- [How to find a photo on your PC by describing it]({{SITE_URL}}/find-photos-by-description-windows): local and cloud options compared
+- [Hunch vs Everything vs Windows Search]({{SITE_URL}}/hunch-vs-everything-vs-windows-search): which Windows search tool to use when
+- [Changelog]({{SITE_URL}}/changelog): every release
+- [Privacy]({{SITE_URL}}/privacy): the app collects nothing; what the website measures
+
+## Optional
+
+- [Contributing guide]({{GITHUB}}/blob/main/CONTRIBUTING.md)
+- [Report a bug]({{GITHUB}}/issues)

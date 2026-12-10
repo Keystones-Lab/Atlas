@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  {{GOOGLE_TAG}}
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hunch vs Everything vs Windows Search: Which Search Tool? | Hunch</title>
+  <meta name="description" content="Everything finds file names instantly. Windows Search indexes names and some contents. Hunch searches inside files by meaning and exact words. A fair comparison.">
+  <link rel="canonical" href="{{SITE_URL}}/hunch-vs-everything-vs-windows-search">
+  <meta name="theme-color" content="#ffffff">
+  {{SITE_VERIFICATION}}
+  <link rel="icon" href="/assets/hunch.svg" type="image/svg+xml">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Hunch vs Everything vs Windows Search">
+  <meta property="og:description" content="A fair comparison of three ways to search a Windows PC, and when to use each.">
+  <meta property="og:url" content="{{SITE_URL}}/hunch-vs-everything-vs-windows-search">
+  <meta property="og:image" content="{{SITE_URL}}/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="/assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Hunch vs Everything vs Windows Search",
+  "description": "A fair comparison of three ways to search a Windows PC, and when to use each.",
+  "datePublished": "2026-12-10",
+  "dateModified": "2026-12-10",
+  "author": {
+    "@type": "Organization",
+    "name": "Hunch contributors"
+  },
+  "image": "{{SITE_URL}}/assets/og.png",
+  "mainEntityOfPage": "{{SITE_URL}}/hunch-vs-everything-vs-windows-search"
+}
+  </script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Is Hunch a replacement for Everything?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Not exactly. Everything is the fastest way to find files by name. Hunch searches inside files by meaning and by exact words. They work well side by side."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can Everything search inside files?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Everything can search file contents with the content: function, but it reads the files at search time, so it is slow across many files. Its strength is instant file-name search."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What is the best free search tool for Windows 11?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It depends on what you remember. For file names, Everything. For apps, settings and indexed documents, the built-in Windows Search. For finding files by what is in them or what they are about, Hunch. All three are free."
+      }
+    }
+  ]
+}
+  </script>
+</head>
+<body>
+  <header class="nav">
+    <div class="container">
+      <a class="logo" href="/"><img src="/assets/hunch.svg" alt="" width="28" height="28">Hunch</a>
+      <nav class="nav-links" aria-label="Main">
+        <a class="hide-sm" href="/#features">Features</a>
+        <a href="/changelog">Changelog</a>
+        <a class="hide-sm" href="{{GITHUB}}" data-track="github_click">GitHub</a>
+        <a class="button button-primary button-small" href="{{DOWNLOAD_URL}}" data-track="download_click">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <article class="narrow prose">
+      <h1>Hunch vs Everything vs Windows Search</h1>
+      <p class="date">Updated 10 December 2026</p>
+
+      <p>There are three popular ways to search a Windows PC, and they solve different problems. This is a fair comparison, written by the people who make Hunch, so you can pick the right one, or use two together.</p>
+
+      <h2>The short answer</h2>
+      <ul>
+        <li><strong>Everything</strong> (by voidtools) is the fastest way to find a file when you know part of its <em>name</em>.</li>
+        <li><strong>Windows Search</strong> is built in and covers names, settings and apps, plus file contents in indexed folders.</li>
+        <li><strong>Hunch</strong> is for when you remember what is <em>in</em> a file, or what it was about, but not its name.</li>
+      </ul>
+
+      <h2>Comparison</h2>
+      <div class="table-scroll">
+        <table class="compare">
+          <thead><tr><th></th><th>Everything</th><th>Windows Search</th><th>Hunch</th></tr></thead>
+          <tbody>
+            <tr><td>Find by file name</td><td><strong>Instant, whole drive</strong></td><td>Yes, indexed folders</td><td>Yes, including part of a name</td></tr>
+            <tr><td>Search inside documents</td><td>Possible with <code>content:</code>, reads files at search time</td><td>Yes, if contents indexing and a filter are set up</td><td><strong>Yes, indexed page by page</strong></td></tr>
+            <tr><td>Search by meaning</td><td>No</td><td>Only on Copilot+ PCs</td><td><strong>Yes, any PC</strong></td></tr>
+            <tr><td>Find photos and recordings by what is in them</td><td>No</td><td>Photos on Copilot+ PCs</td><td><strong>Yes</strong></td></tr>
+            <tr><td>Exact codes and numbers inside files</td><td>Slow, via <code>content:</code></td><td>Yes, when indexed</td><td><strong>Yes, highlighted</strong></td></tr>
+            <tr><td>Runs offline, no upload</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Price</td><td>Free</td><td>Built in</td><td>Free</td></tr>
+            <tr><td>Open source</td><td>No</td><td>No</td><td><strong>Yes, Apache 2.0</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>When to use Everything</h2>
+      <p>Everything reads the NTFS file table directly, so it lists every file name on a drive almost instantly and updates in real time. If you know a file is called something like <code>invoice_2291</code>, nothing is faster. It is not designed to understand what is inside files.</p>
+
+      <h2>When to use Windows Search</h2>
+      <p>It is already there, it finds apps and settings, and with the right folders and file types indexed it can search inside many documents. Its limits are setup (see <a href="/windows-search-not-finding-files">how to fix Windows Search</a>) and exact matching: it finds the words you type, not the idea behind them, unless you have a Copilot+ PC.</p>
+
+      <h2>When to use Hunch</h2>
+      <p>Use Hunch when you remember the content, not the container: "the email draft where I declined the offer", "the slide with the Q3 churn chart", "the voice memo about the kitchen measurements". Hunch reads inside documents, PDFs, slides, photos, audio and video, and runs keyword and <a href="/semantic-vs-keyword-search">semantic search</a> together, so exact codes and loose descriptions both work. It all runs on your own PC.</p>
+
+      <h2>Using them together</h2>
+      <p>They don't conflict. Many people keep Everything for instant file-name lookups and use Hunch, on <kbd>Ctrl</kbd> + <kbd>Win</kbd> + <kbd>Space</kbd>, for everything they can only describe.</p>
+
+      <h2>Questions</h2>
+      <h3>Is Hunch a replacement for Everything?</h3>
+      <p>Not exactly. Everything is the fastest way to find files by name. Hunch searches inside files by meaning and by exact words. They work well side by side.</p>
+      <h3>Can Everything search inside files?</h3>
+      <p>Everything can search file contents with the content: function, but it reads the files at search time, so it is slow across many files. Its strength is instant file-name search.</p>
+      <h3>What is the best free search tool for Windows 11?</h3>
+      <p>It depends on what you remember. For file names, Everything. For apps, settings and indexed documents, the built-in Windows Search. For finding files by what is in them or what they are about, Hunch. All three are free.</p>
+
+      <h2>Try Hunch</h2>
+      <p>Hunch is free and open source for Windows 10 and 11. Index your folders once, then press <kbd>Ctrl</kbd> + <kbd>Win</kbd> + <kbd>Space</kbd> and type what you remember.</p>
+      <div class="cta-row">
+        <a class="button button-primary" href="{{DOWNLOAD_URL}}" data-track="download_click">{{DOWNLOAD_TEXT}}</a>
+        {{STORE_BUTTON}}
+        <a class="button button-secondary" href="{{GITHUB}}" data-track="star_click">Star on GitHub</a>
+      </div>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <a class="logo" href="/"><img src="/assets/hunch.svg" alt="" width="24" height="24">Hunch</a>
+      <nav aria-label="Footer">
+        <a href="/changelog">Changelog</a>
+        <a href="/semantic-vs-keyword-search">How search works</a>
+        <a href="/windows-search-not-finding-files">Fix Windows Search</a>
+        <a href="/search-inside-pdf-files-windows">Search inside PDFs</a>
+        <a href="/find-file-without-knowing-name">Find a file without its name</a>
+        <a href="/find-photos-by-description-windows">Find photos by description</a>
+        <a href="/hunch-vs-everything-vs-windows-search">Hunch vs Everything</a>
+        <a href="/privacy">Privacy</a>
+        <a href="{{GITHUB}}">GitHub</a>
+        <a href="{{GITHUB}}/issues">Report a bug</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

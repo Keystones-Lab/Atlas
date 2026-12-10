@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  {{GOOGLE_TAG}}
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Windows Search Not Finding Files? 8 Fixes for Windows 10 and 11 | Hunch</title>
+  <meta name="description" content="Windows Search missing files you know exist? Step-by-step fixes for Windows 10 and 11: indexed folders, file contents indexing, rebuilding the index and more.">
+  <link rel="canonical" href="{{SITE_URL}}/windows-search-not-finding-files">
+  <meta name="theme-color" content="#ffffff">
+  {{SITE_VERIFICATION}}
+  <link rel="icon" href="/assets/hunch.svg" type="image/svg+xml">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Windows Search not finding files? 8 fixes that work">
+  <meta property="og:description" content="Step-by-step fixes for Windows Search missing files on Windows 10 and 11, and what to do when you do not remember the file name.">
+  <meta property="og:url" content="{{SITE_URL}}/windows-search-not-finding-files">
+  <meta property="og:image" content="{{SITE_URL}}/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="/assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Windows Search not finding files? 8 fixes for Windows 10 and 11",
+  "description": "Step-by-step fixes for Windows Search missing files on Windows 10 and 11, and what to do when you do not remember the file name.",
+  "datePublished": "2026-12-10",
+  "dateModified": "2026-12-10",
+  "author": {
+    "@type": "Organization",
+    "name": "Hunch contributors"
+  },
+  "image": "{{SITE_URL}}/assets/og.png",
+  "mainEntityOfPage": "{{SITE_URL}}/windows-search-not-finding-files"
+}
+  </script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why does Windows Search not find files I know exist?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Usually the file is in a folder Windows does not index, Windows indexes only the file name and not its contents, or the index is still building or damaged. Add the folder in Indexing Options, turn on Index Properties and File Contents for the file type, and rebuild the index if needed."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Should I use Classic or Enhanced search in Windows 11?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Classic indexes your libraries and desktop and is lighter on the PC. Enhanced indexes the whole PC and finds more files, but the first index takes longer. Many people keep Classic and add the few extra folders they need."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How long does rebuilding the Windows search index take?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "From a few minutes to several hours, depending on how many files are indexed and how much you use the PC meanwhile. Results are incomplete until it finishes."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can Windows Search find a file if I don't remember its name or exact words?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Not reliably. Windows Search matches the words you type. To find a file by describing what it is about, you need a semantic search tool such as Hunch, which matches meaning."
+      }
+    }
+  ]
+}
+  </script>
+</head>
+<body>
+  <header class="nav">
+    <div class="container">
+      <a class="logo" href="/"><img src="/assets/hunch.svg" alt="" width="28" height="28">Hunch</a>
+      <nav class="nav-links" aria-label="Main">
+        <a class="hide-sm" href="/#features">Features</a>
+        <a href="/changelog">Changelog</a>
+        <a class="hide-sm" href="{{GITHUB}}" data-track="github_click">GitHub</a>
+        <a class="button button-primary button-small" href="{{DOWNLOAD_URL}}" data-track="download_click">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <article class="narrow prose">
+      <h1>Windows Search not finding files? 8 fixes for Windows 10 and 11</h1>
+      <p class="date">Updated 10 December 2026</p>
+
+      <p>You saved the file. You know it exists. Windows Search still says <em>No results</em>. Almost always the cause is one of three things: the file is in a folder Windows does not index, Windows indexes the file's name but not what is inside it, or the index itself is out of date or broken.</p>
+      <p>Work through these fixes in order. The first three solve most cases.</p>
+
+      <h2>1. Check which folders Windows indexes</h2>
+      <p>By default Windows only indexes a few places: your user folders such as Documents, Pictures, Music and the desktop. A file on another drive or in a folder like <code>C:\Projects</code> may not be indexed at all.</p>
+      <ul>
+        <li><strong>Windows 11:</strong> Settings → Privacy &amp; security → Searching Windows.</li>
+        <li><strong>Windows 10:</strong> Settings → Search → Searching Windows.</li>
+      </ul>
+      <p><strong>Classic</strong> indexes your libraries and desktop. <strong>Enhanced</strong> indexes the whole PC. Enhanced finds more, but the first index takes longer and uses more battery. You can also keep Classic and add only the folders you need, with the next fix.</p>
+
+      <h2>2. Add the missing folder to the index</h2>
+      <p>Open the Start menu, type <strong>Indexing Options</strong> and open it. Choose <strong>Modify</strong>, tick the folder or drive that holds your files, and choose <strong>OK</strong>. Windows starts indexing it in the background.</p>
+
+      <h2>3. Turn on file contents indexing for that file type</h2>
+      <p>For many file types Windows indexes only the name and properties, not the text inside. If you search for a phrase you know is in a document and get nothing, this is usually why.</p>
+      <ol>
+        <li>In <strong>Indexing Options</strong>, choose <strong>Advanced</strong>, then the <strong>File Types</strong> tab.</li>
+        <li>Find the extension, for example <code>.pdf</code> or <code>.md</code>.</li>
+        <li>Select <strong>Index Properties and File Contents</strong> and choose <strong>OK</strong>.</li>
+      </ol>
+      <p>Windows can read the contents of a file type only if a <em>filter</em> for it is installed. The filter's name is shown next to each extension. If it says <strong>File Properties filter</strong>, Windows cannot see inside that kind of file, whatever you choose here.</p>
+
+      <h2>4. Let indexing finish</h2>
+      <p>Open <strong>Indexing Options</strong> and read the status at the top. If it says indexing is in progress, recently added files may not show up yet. A first index of a large folder can take hours, and Windows slows it down while you are using the PC.</p>
+
+      <h2>5. Rebuild the index</h2>
+      <p>If files that are clearly in indexed folders still do not appear, the index may be damaged. In <strong>Indexing Options</strong>, choose <strong>Advanced</strong>, then <strong>Rebuild</strong>. Search results will be incomplete until the rebuild finishes, so do this when you can leave the PC on for a while.</p>
+
+      <h2>6. Restart the Windows Search service</h2>
+      <p>Press <kbd>Win</kbd> + <kbd>R</kbd>, type <code>services.msc</code> and press Enter. Find <strong>Windows Search</strong>, right-click it and choose <strong>Restart</strong>. If it is stopped, set its startup type to <strong>Automatic (Delayed Start)</strong> and start it.</p>
+
+      <h2>7. Search inside File Explorer with <code>content:</code></h2>
+      <p>The search box in File Explorer accepts search operators. Open the folder you think the file is in and type <code>content:"quarterly budget"</code> to match words inside files, or <code>name:budget</code> to match only names. Searching inside one folder is also faster and more reliable than searching the whole PC from the Start menu.</p>
+
+      <h2>8. Check OneDrive files</h2>
+      <p>Files that are <em>online-only</em> in OneDrive are not stored on your PC, so their contents usually cannot be searched until they are downloaded. Right-click the folder and choose <strong>Always keep on this device</strong> if you need to search inside those files.</p>
+
+      <h2>When the problem is not the index</h2>
+      <p>Sometimes Windows Search works exactly as designed and still fails, because you do not remember the words. Windows Search matches the letters you type. If your note says "replace the worn washer" and you search for "fix a leaking sink", there is no word in common, so there is no match.</p>
+      <p>That is the gap <a href="/semantic-vs-keyword-search">semantic search</a> fills. Hunch is a free Windows app that searches by meaning and by exact words at the same time. It reads inside documents, PDFs and slides, and finds photos and recordings by what is in them. Everything runs on your own PC.</p>
+
+      <h2>Questions</h2>
+      <h3>Why does Windows Search not find files I know exist?</h3>
+      <p>Usually the file is in a folder Windows does not index, Windows indexes only the file name and not its contents, or the index is still building or damaged. Add the folder in Indexing Options, turn on Index Properties and File Contents for the file type, and rebuild the index if needed.</p>
+      <h3>Should I use Classic or Enhanced search in Windows 11?</h3>
+      <p>Classic indexes your libraries and desktop and is lighter on the PC. Enhanced indexes the whole PC and finds more files, but the first index takes longer. Many people keep Classic and add the few extra folders they need.</p>
+      <h3>How long does rebuilding the Windows search index take?</h3>
+      <p>From a few minutes to several hours, depending on how many files are indexed and how much you use the PC meanwhile. Results are incomplete until it finishes.</p>
+      <h3>Can Windows Search find a file if I don't remember its name or exact words?</h3>
+      <p>Not reliably. Windows Search matches the words you type. To find a file by describing what it is about, you need a semantic search tool such as Hunch, which matches meaning.</p>
+
+      <h2>Try Hunch</h2>
+      <p>Hunch is free and open source for Windows 10 and 11. Index your folders once, then press <kbd>Ctrl</kbd> + <kbd>Win</kbd> + <kbd>Space</kbd> and type what you remember.</p>
+      <div class="cta-row">
+        <a class="button button-primary" href="{{DOWNLOAD_URL}}" data-track="download_click">{{DOWNLOAD_TEXT}}</a>
+        {{STORE_BUTTON}}
+        <a class="button button-secondary" href="{{GITHUB}}" data-track="star_click">Star on GitHub</a>
+      </div>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <a class="logo" href="/"><img src="/assets/hunch.svg" alt="" width="24" height="24">Hunch</a>
+      <nav aria-label="Footer">
+        <a href="/changelog">Changelog</a>
+        <a href="/semantic-vs-keyword-search">How search works</a>
+        <a href="/windows-search-not-finding-files">Fix Windows Search</a>
+        <a href="/search-inside-pdf-files-windows">Search inside PDFs</a>
+        <a href="/find-file-without-knowing-name">Find a file without its name</a>
+        <a href="/find-photos-by-description-windows">Find photos by description</a>
+        <a href="/hunch-vs-everything-vs-windows-search">Hunch vs Everything</a>
+        <a href="/privacy">Privacy</a>
+        <a href="{{GITHUB}}">GitHub</a>
+        <a href="{{GITHUB}}/issues">Report a bug</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
