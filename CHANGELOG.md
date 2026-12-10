@@ -20,7 +20,6 @@ To release, run `node scripts/release.mjs <version>`. It turns **Unreleased** in
 ### Changed
 - The AI model loads in about 3 seconds instead of about 45, and no longer needs Python. Files indexed by 0.1.4 keep their AI search; nothing is re-indexed.
 - Documents are indexed before photos, recordings and videos, so they are searchable sooner.
-- Reading video frames is about twice as fast.
 - The search shortcut shown in the app is the one Windows actually registered, even when another app took Ctrl + Win + Space.
 - Starting Hunch again brings up the copy that is already running.
 
