@@ -5,41 +5,35 @@ use serde::Serialize;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use crate::settings::{self, Filter, Settings};
 
 const LINES_PER_CHUNK: usize = 40;
 /// Office docs / PDFs can be large; still avoid multi-hundred-MB binaries.
 const MAX_FILE_BYTES: u64 = 80_000_000;
 
-/// Folders that are not user documents (build caches). Skipping these is why
-/// Desktop/Documents PDFs actually get reached instead of drowning in node_modules.
-const SKIP_TOOLING_DIRS: &[&str] = &[
-    "node_modules",
-    ".git",
-    "target",
-    "__pycache__",
-    ".venv",
-    "venv",
-    "AppData",
-    ".cargo",
-    ".rustup",
-    ".npm",
-    ".cache",
-    "dist",
-    "build",
-    ".next",
-    "Coverage",
-    "coverage",
-    // Deep code trees on Desktop drown out real documents.
-    "Programs",
-    "Projects",
-    "big_projects",
-    ".windsurf",
-    ".vscode",
-    ".idea",
-    "site-packages",
-    "vendor",
-    "migrations",
-];
+/// Pages read with OCR from one scanned PDF, at most.
+const MAX_OCR_PAGES: u32 = 40;
+/// A PDF page with fewer readable characters than this is treated as scanned.
+const SCANNED_PAGE_CHARS: usize = 40;
+
+/// Set from the tray or Settings: indexing waits between files until cleared.
+pub static PAUSED: AtomicBool = AtomicBool::new(false);
+/// Held while a full index or a batch of watcher changes runs, so the two never
+/// write the same files at once.
+pub static RUN_LOCK: Mutex<()> = Mutex::new(());
+
+/// Wait while indexing is paused, calling `on_pause` once if it was.
+fn wait_if_paused(mut on_pause: impl FnMut()) {
+    if !PAUSED.load(Ordering::SeqCst) {
+        return;
+    }
+    on_pause();
+    while PAUSED.load(Ordering::SeqCst) {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+    }
+}
 
 const INDEXABLE_EXTENSIONS: &[&str] = &[
     "txt", "md", "markdown", "rs", "ts", "tsx", "js", "jsx", "py", "css", "html", "htm", "json",
@@ -123,7 +117,7 @@ pub struct IndexProgress {
 fn media_kind(ext: &str) -> Option<&'static str> {
     match ext.to_ascii_lowercase().as_str() {
         "jpg" | "jpeg" | "png" | "webp" | "bmp" => Some("image"),
-        "wav" | "flac" | "mp3" | "ogg" => Some("audio"),
+        "wav" | "flac" | "mp3" | "ogg" | "m4a" => Some("audio"),
         "mp4" | "mov" | "webm" | "mkv" => Some("video"),
         _ => None,
     }
@@ -184,20 +178,28 @@ pub fn default_index_roots() -> Result<Vec<PathBuf>, String> {
     Ok(roots)
 }
 
-pub fn default_index_roots_display() -> Result<Vec<String>, String> {
-    Ok(default_index_roots()?
-        .into_iter()
-        .map(|p| p.to_string_lossy().into_owned())
-        .collect())
-}
-
-pub fn list_text_files(root: &str) -> Result<Vec<String>, String> {
+pub fn list_text_files(root: &str, filter: &Filter) -> Result<Vec<String>, String> {
     let mut paths = Vec::new();
-    collect_files(Path::new(root), &mut paths, 0)?;
+    collect_files(Path::new(root), filter, &mut paths, 0)?;
     Ok(paths)
 }
 
-fn collect_files(dir: &Path, out: &mut Vec<String>, depth: usize) -> Result<(), String> {
+/// Whether a file is worth reading: a supported type, not a temporary or lock file,
+/// and neither empty nor huge.
+fn wanted_file(path: &Path) -> bool {
+    if !is_indexable_file(path) {
+        return false;
+    }
+    if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+        // Office keeps "~$name.docx" lock files next to open documents.
+        if name.eq_ignore_ascii_case("__init__.py") || name.eq_ignore_ascii_case(".DS_Store") || name.starts_with("~$") {
+            return false;
+        }
+    }
+    path.metadata().is_ok_and(|meta| meta.is_file() && meta.len() >= 3 && meta.len() <= MAX_FILE_BYTES)
+}
+
+fn collect_files(dir: &Path, filter: &Filter, out: &mut Vec<String>, depth: usize) -> Result<(), String> {
     if depth > 40 {
         return Ok(());
     }
@@ -211,33 +213,17 @@ fn collect_files(dir: &Path, out: &mut Vec<String>, depth: usize) -> Result<(), 
             Err(_) => continue,
         };
         let path = entry.path();
-        if path.is_dir() {
-            if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
-                if SKIP_TOOLING_DIRS
-                    .iter()
-                    .any(|s| name.eq_ignore_ascii_case(s))
-                {
-                    continue;
-                }
+        // Do not follow links into other trees; they can loop.
+        let Ok(kind) = entry.file_type() else { continue };
+        if kind.is_symlink() {
+            continue;
+        }
+        if kind.is_dir() {
+            if filter.skips_dir(&path) {
+                continue;
             }
-            collect_files(&path, out, depth + 1)?;
-        } else if path.is_file() && is_indexable_file(&path) {
-            if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
-                if name.eq_ignore_ascii_case("__init__.py")
-                    || name.eq_ignore_ascii_case(".DS_Store")
-                {
-                    continue;
-                }
-            }
-            if let Ok(meta) = path.metadata() {
-                if meta.len() > MAX_FILE_BYTES {
-                    continue;
-                }
-                // Skip empty stubs that create noise in the index.
-                if meta.len() < 3 {
-                    continue;
-                }
-            }
+            collect_files(&path, filter, out, depth + 1)?;
+        } else if wanted_file(&path) {
             out.push(path.to_string_lossy().into_owned());
         }
     }
@@ -263,7 +249,11 @@ pub fn path_to_document(path: &str) -> Result<DocumentsType, String> {
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     // Fast fingerprint: extractor version + size + mtime — bump version to force re-extract.
-    let hash = format!("gemma2-256-v1:{}:{}", data.len(), modified_nanos);
+    let mut hash = format!("gemma2-256-v1:{}:{}", data.len(), modified_nanos);
+    // Pictures read with OCR are marked, so turning OCR on reads them again.
+    if media_kind(&file_type) == Some("image") && ocr_enabled() {
+        hash.push_str(":ocr1");
+    }
 
     Ok(DocumentsType {
         path: path.to_string(),
@@ -344,7 +334,39 @@ fn chunk_plain_text(text: &str) -> Vec<TextChunk> {
     chunks
 }
 
+fn ocr_enabled() -> bool {
+    settings::current().is_some_and(|s| s.ocr)
+}
+
+fn page_chunk(page: i64, content: String) -> TextChunk {
+    TextChunk { content, line_start: None, line_end: None, page_number: Some(page), slide_number: None }
+}
+
+/// Text of a PDF: its own text layer, and for scanned pages, what Windows OCR reads.
 fn extract_pdf_chunks(path: &str) -> Result<Vec<TextChunk>, String> {
+    let chunks = extract_pdf_text(path)?;
+    let readable: usize = chunks.iter().map(|c| c.content.chars().filter(|ch| ch.is_alphanumeric()).count()).sum();
+    let pages = chunks.iter().filter_map(|c| c.page_number).max().unwrap_or(1).max(1) as usize;
+    let scanned = chunks.is_empty() || readable < SCANNED_PAGE_CHARS * pages;
+    if !scanned || !ocr_enabled() {
+        return Ok(if chunks.is_empty() { vec![scanned_placeholder(path)] } else { chunks });
+    }
+    match crate::winmedia::ocr_pdf(Path::new(path), MAX_OCR_PAGES) {
+        Ok(pages) if !pages.is_empty() => Ok(pages
+            .into_iter()
+            .map(|(page, text)| page_chunk(page as i64, text))
+            .collect()),
+        _ if !chunks.is_empty() => Ok(chunks),
+        _ => Ok(vec![scanned_placeholder(path)]),
+    }
+}
+
+fn scanned_placeholder(path: &str) -> TextChunk {
+    let name = Path::new(path).file_name().and_then(|n| n.to_str()).unwrap_or(path);
+    page_chunk(1, format!("{name} (PDF has little extractable text — may be scanned or image-based)"))
+}
+
+fn extract_pdf_text(path: &str) -> Result<Vec<TextChunk>, String> {
     let bytes = fs::read(path).map_err(|e| format!("pdf read {path}: {e}"))?;
     if bytes.len() < 5 || !bytes.starts_with(b"%PDF") {
         return Err(format!("pdf {path}: not a PDF (bad header)"));
@@ -376,19 +398,7 @@ fn extract_pdf_chunks(path: &str) -> Result<Vec<TextChunk>, String> {
     };
 
     if text.trim().is_empty() {
-        let name = Path::new(path)
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or(path);
-        return Ok(vec![TextChunk {
-            content: format!(
-                "{name} (PDF has little extractable text — may be scanned or image-based)"
-            ),
-            line_start: None,
-            line_end: None,
-            page_number: Some(1),
-            slide_number: None,
-        }]);
+        return Ok(Vec::new());
     }
 
     let pages: Vec<&str> = text
@@ -599,6 +609,17 @@ pub fn extract_chunks(path: &str) -> Result<Vec<TextChunk>, String> {
     }
 }
 
+/// Media takes seconds a file, so read documents first: they are searchable sooner.
+fn read_order(path: &str) -> u8 {
+    let ext = Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or("");
+    match media_kind(ext) {
+        None => 0,
+        Some("image") => 1,
+        Some("audio") => 2,
+        _ => 3,
+    }
+}
+
 pub fn index_machine_with_progress<F>(
     conn: &Connection,
     mut on_progress: F,
@@ -606,7 +627,13 @@ pub fn index_machine_with_progress<F>(
 where
     F: FnMut(IndexProgress),
 {
-    let roots = default_index_roots()?;
+    let _running = RUN_LOCK.lock().map_err(|e| e.to_string())?;
+    let settings = settings::load(conn);
+    let filter = Filter::new(&settings);
+    let roots: Vec<PathBuf> = settings.roots.iter().map(PathBuf::from).collect();
+    if roots.is_empty() {
+        return Err("Choose at least one folder for Hunch to read in Settings.".into());
+    }
     let mut failed = 0;
     let mut first_error = None;
     // None until the first changed file needs it; then whether the model loaded.
@@ -629,13 +656,17 @@ where
             total: 0,
             current_path: root_str.to_string(),
         });
-        for path in list_text_files(&root_str)? {
+        for path in list_text_files(&root_str, &filter)? {
             if seen.insert(path.clone()) {
                 paths.push(path);
             }
         }
     }
+    paths.sort_by_key(|p| read_order(p));
     let total = paths.len();
+
+    on_progress(IndexProgress { phase: "cleaning", indexed, skipped, scanned, total, current_path: String::new() });
+    let removed = remove_missing(conn, &settings, &filter, &seen).unwrap_or(0);
 
     // Report at most ~8 times a second, so a fast run of unchanged files does
     // not flood the UI and a run of failing files still shows movement.
@@ -655,6 +686,7 @@ where
     };
 
     for path in paths {
+        wait_if_paused(|| report("paused", indexed, skipped, scanned, &path, true));
         scanned += 1;
         let doc = match path_to_document(&path) {
             Ok(d) => d,
@@ -675,9 +707,11 @@ where
             semantic = Some(match embeddings::ensure_ready() {
                 Ok(()) => true,
                 Err(error) => {
-                    notice = Some(format!(
-                        "AI search is off, so new files were indexed for keywords only. They get AI search on the next update after it is turned on. {error}"
-                    ));
+                    notice = Some(if embeddings::installed() {
+                        format!("AI search did not start, so new files were indexed for keywords only. {error}")
+                    } else {
+                        "AI search is off, so files were indexed for keywords only. Turn it on and they get AI search on the next update.".to_string()
+                    });
                     false
                 }
             });
@@ -697,6 +731,9 @@ where
             }
         }
     }
+    if removed > 0 && notice.is_none() {
+        notice = Some(format!("Forgot {removed} files that were moved, deleted or are no longer in your folders."));
+    }
 
     Ok(IndexReport {
         notice,
@@ -705,11 +742,129 @@ where
         indexed,
         skipped,
         scanned,
-        roots: roots
-            .into_iter()
-            .map(|p| p.to_string_lossy().into_owned())
-            .collect(),
+        roots: settings.roots.clone(),
     })
+}
+
+/// Remove documents at `path` or inside it. Returns how many were removed.
+pub fn remove_under(conn: &Connection, path: &str) -> SqlResult<usize> {
+    let prefix = format!("{}\\", path.trim_end_matches(['\\', '/']));
+    let ids: Vec<i64> = {
+        let mut stmt = conn.prepare(
+            "SELECT id FROM documents WHERE path = ?1 COLLATE NOCASE OR substr(path, 1, length(?2)) = ?2 COLLATE NOCASE",
+        )?;
+        let rows = stmt.query_map(params![path, prefix], |r| r.get(0))?;
+        rows.collect::<SqlResult<_>>()?
+    };
+    remove_documents(conn, &ids)?;
+    Ok(ids.len())
+}
+
+fn remove_documents(conn: &Connection, ids: &[i64]) -> SqlResult<()> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let tx = conn.unchecked_transaction()?;
+    for id in ids {
+        tx.execute("DELETE FROM chunks WHERE document_id = ?1", [id])?;
+        tx.execute("DELETE FROM documents WHERE id = ?1", [id])?;
+    }
+    tx.commit()
+}
+
+/// Forget documents the scan did not find: deleted or moved files, files in
+/// folders that are now skipped, and folders that were removed from the list.
+/// A folder that is missing right now (an unplugged drive) keeps its files.
+fn remove_missing(
+    conn: &Connection,
+    settings: &Settings,
+    filter: &Filter,
+    seen: &std::collections::HashSet<String>,
+) -> SqlResult<usize> {
+    let stored: Vec<(i64, String)> = {
+        let mut stmt = conn.prepare("SELECT id, path FROM documents")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        rows.collect::<SqlResult<_>>()?
+    };
+    let gone: Vec<i64> = stored
+        .into_iter()
+        .filter(|(_, path)| !seen.contains(path))
+        .filter(|(_, path)| {
+            let file = Path::new(path);
+            match settings::root_of(settings, file) {
+                None => true,
+                Some(root) if !Path::new(root).is_dir() => false,
+                Some(_) => filter.skips_path(file) || !wanted_file(file),
+            }
+        })
+        .map(|(id, _)| id)
+        .collect();
+    remove_documents(conn, &gone)?;
+    Ok(gone.len())
+}
+
+/// Forget documents in folders that are now skipped or no longer chosen.
+pub fn forget_skipped(conn: &Connection, settings: &Settings) -> SqlResult<usize> {
+    let filter = Filter::new(settings);
+    let stored: Vec<(i64, String)> = {
+        let mut stmt = conn.prepare("SELECT id, path FROM documents")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        rows.collect::<SqlResult<_>>()?
+    };
+    let gone: Vec<i64> = stored
+        .into_iter()
+        .filter(|(_, path)| settings::root_of(settings, Path::new(path)).is_none() || filter.skips_path(Path::new(path)))
+        .map(|(id, _)| id)
+        .collect();
+    remove_documents(conn, &gone)?;
+    Ok(gone.len())
+}
+
+/// What happened to a path the folder watcher reported.
+#[derive(Debug, PartialEq, Eq, Clone, Copy, Default)]
+pub struct SyncResult {
+    pub indexed: usize,
+    pub removed: usize,
+}
+
+/// Bring the index in line with one changed path: index a new or changed file,
+/// read a folder that appeared, forget what was deleted or moved away.
+pub fn sync_path(conn: &Connection, settings: &Settings, filter: &Filter, path: &Path, new_folder: bool) -> Result<SyncResult, String> {
+    let mut result = SyncResult::default();
+    let text = path.to_string_lossy().into_owned();
+    if settings::root_of(settings, path).is_none() {
+        return Ok(result);
+    }
+    if !path.exists() {
+        result.removed = remove_under(conn, &text).map_err(|e| e.to_string())?;
+        return Ok(result);
+    }
+    if filter.skips_path(path) {
+        return Ok(result);
+    }
+    let files = if path.is_dir() {
+        if !new_folder || filter.skips_dir(path) {
+            return Ok(result);
+        }
+        list_text_files(&text, filter)?
+    } else if wanted_file(path) {
+        vec![text]
+    } else {
+        return Ok(result);
+    };
+    let semantic = embeddings::installed() && embeddings::ensure_ready().is_ok();
+    for file in files {
+        wait_if_paused(|| {});
+        let Ok(doc) = path_to_document(&file) else { continue };
+        let stored = stored_hash(conn, &doc.path).ok().flatten();
+        let current = if semantic { doc.hash.clone() } else { lexical_fingerprint(&doc.hash) };
+        if stored.as_deref() == Some(current.as_str()) {
+            continue;
+        }
+        index_document_content(conn, &doc, semantic)?;
+        result.indexed += 1;
+    }
+    Ok(result)
 }
 
 fn stored_hash(conn: &Connection, path: &str) -> SqlResult<Option<String>> {
@@ -743,36 +898,44 @@ fn index_document_content(
         };
         &stored_doc
     };
-    let chunks = if let Some(kind) = media {
-        vec![TextChunk {
-            content: format!("{} ({kind})", doc.name),
-            page_number: None,
-            slide_number: None,
-            line_start: None,
-            line_end: None,
-        }]
+    let to_bytes = |vector: Vec<f32>| vector.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>();
+    let mut passages: Vec<(TextChunk, String, Option<Vec<u8>>)> = Vec::new();
+    let mut text_chunks = Vec::new();
+    if let Some(kind) = media {
+        // The file itself: one passage whose vector comes from the picture,
+        // recording or video. Reuse the stored one if only the OCR text changed.
+        let bytes = if semantic {
+            match previous_media_vector(conn, doc) {
+                Some(bytes) => Some(bytes),
+                None => Some(to_bytes(encode_passage(media, &doc.path, &doc.name)?)),
+            }
+        } else {
+            None
+        };
+        let chunk = TextChunk { content: format!("{} ({kind})", doc.name), page_number: None, slide_number: None, line_start: None, line_end: None };
+        passages.push((chunk.clone(), chunk.content, bytes));
+        // Words in screenshots, scans and photos of documents.
+        if kind == "image" && ocr_enabled() {
+            if let Ok(text) = embeddings::decode_image(Path::new(&doc.path)).and_then(|image| crate::winmedia::ocr_image(&image)) {
+                if text.split_whitespace().count() >= 3 {
+                    text_chunks.push(TextChunk { content: text, page_number: None, slide_number: None, line_start: None, line_end: None });
+                }
+            }
+        }
     } else {
-        extract_chunks(&doc.path)?
-    };
-    let mut passages = Vec::new();
-    for chunk in &chunks {
+        text_chunks = extract_chunks(&doc.path)?;
+    }
+    for chunk in text_chunks {
         // Bound individual inputs even for single-line code and very long PDF pages.
         let mut chars = chunk.content.chars().peekable();
         while chars.peek().is_some() {
             let content: String = chars.by_ref().take(4000).collect();
             let bytes = if semantic {
-                let input = if media.is_some() { &doc.path } else { &content };
-                let vector = embeddings::encode(media.unwrap_or("text"), input, &doc.name)?;
-                Some(
-                    vector
-                        .iter()
-                        .flat_map(|x| x.to_le_bytes())
-                        .collect::<Vec<u8>>(),
-                )
+                Some(to_bytes(embeddings::encode_document(&doc.name, &content)?))
             } else {
                 None
             };
-            passages.push((chunk, content, bytes));
+            passages.push((chunk.clone(), content, bytes));
         }
     }
     // Do inference before taking the write lock. A failed replacement keeps the
@@ -795,6 +958,34 @@ fn index_document_content(
         tx.commit()
     };
     save().map_err(|e| e.to_string())
+}
+
+/// The stored vector of a media file's own passage, when the file itself has not
+/// changed since (same size and modified time) and it was embedded.
+fn previous_media_vector(conn: &Connection, doc: &DocumentsType) -> Option<Vec<u8>> {
+    let stored = stored_hash(conn, &doc.path).ok().flatten()?;
+    let base = |hash: &str| hash.trim_end_matches(":ocr1").to_string();
+    if stored.starts_with("lexical-") || base(&stored) != base(&doc.hash) {
+        return None;
+    }
+    conn.query_row(
+        "SELECT v.embedding FROM documents d JOIN chunks c ON c.document_id = d.id
+         JOIN gemma2_vectors v ON v.chunk_id = c.id WHERE d.path = ?1 ORDER BY c.id LIMIT 1",
+        params![doc.path],
+        |row| row.get(0),
+    )
+    .ok()
+}
+
+/// The vector for one passage, or for a picture, recording or video file.
+fn encode_passage(media: Option<&str>, input: &str, title: &str) -> Result<Vec<f32>, String> {
+    let path = Path::new(input);
+    match media {
+        Some("image") => embeddings::encode_image(&embeddings::decode_image(path)?),
+        Some("audio") => embeddings::encode_audio(&embeddings::preprocess::load_audio(path)?),
+        Some("video") => embeddings::encode_video(&crate::winmedia::video_frames(path)?),
+        _ => embeddings::encode_document(title, input),
+    }
 }
 
 pub fn upsert_document(conn: &Connection, event: &DocumentsType) -> SqlResult<i64> {
@@ -883,7 +1074,7 @@ pub fn search(conn: &Connection, query: &str, limit: usize) -> Result<Vec<Search
         })
         .map_err(|e| e.to_string())?;
     let vector = if has_vectors && embeddings::is_ready() {
-        embeddings::encode("query", query, "").unwrap_or_else(|error| {
+        embeddings::encode_query(query).unwrap_or_else(|error| {
             eprintln!("Semantic search skipped: {error}");
             Vec::new()
         })
@@ -1293,8 +1484,9 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires the local EmbeddingGemma 2 runtime and weights"]
+    #[ignore = "requires the downloaded model: set HUNCH_MODEL_DIR"]
     fn local_model_indexes_and_retrieves_an_actual_file() {
+        embeddings::set_data_dir(&std::env::temp_dir());
         let dir = std::env::temp_dir().join(format!("hunch-search-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let conn = fixture();
@@ -1329,6 +1521,48 @@ mod tests {
         .unwrap()
         .content
         .contains("washer"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn watcher_changes_add_and_forget_files() {
+        let dir = std::env::temp_dir().join(format!("hunch-sync-{}", std::process::id()));
+        let skipped = dir.join("node_modules");
+        std::fs::create_dir_all(&skipped).unwrap();
+        let conn = fixture();
+        conn.pragma_update(None, "foreign_keys", true).unwrap();
+        let settings = Settings {
+            roots: vec![dir.to_string_lossy().into_owned()],
+            excludes: vec!["node_modules".into()],
+            watch: true,
+            ocr: false,
+        };
+        let filter = Filter::new(&settings);
+        let file = dir.join("notes.txt");
+        std::fs::write(&file, "quarterly budget meeting notes").unwrap();
+        std::fs::write(skipped.join("x.txt"), "dependency readme").unwrap();
+
+        let added = sync_path(&conn, &settings, &filter, &file, false).unwrap();
+        assert_eq!(added.indexed, 1);
+        // Unchanged files are not read again.
+        assert_eq!(sync_path(&conn, &settings, &filter, &file, false).unwrap().indexed, 0);
+        // Skipped folders stay out, even when they appear as a new folder.
+        assert_eq!(sync_path(&conn, &settings, &filter, &skipped, true).unwrap().indexed, 0);
+        assert_eq!(search(&conn, "budget", 5).unwrap().len(), 1);
+
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(sync_path(&conn, &settings, &filter, &file, false).unwrap().removed, 1);
+        assert!(search(&conn, "budget", 5).unwrap().is_empty());
+
+        // A folder moved in is read whole; removing it from the list forgets it.
+        let moved = dir.join("moved");
+        std::fs::create_dir_all(&moved).unwrap();
+        std::fs::write(moved.join("a.md"), "invoice from the plumber").unwrap();
+        assert_eq!(sync_path(&conn, &settings, &filter, &moved, true).unwrap().indexed, 1);
+        let none = Settings { roots: vec![], ..settings.clone() };
+        assert_eq!(search(&conn, "plumber", 5).unwrap().len(), 1);
+        assert!(forget_skipped(&conn, &none).unwrap() >= 1);
+        assert!(search(&conn, "plumber", 5).unwrap().is_empty());
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

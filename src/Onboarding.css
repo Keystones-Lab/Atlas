@@ -150,3 +150,46 @@ button.semantic-chip:hover { border-color: var(--line-strong); }
 .onboarding-actions .btn-ghost { padding: 10px 14px; border-radius: 10px; }
 .home-cta .btn-primary { white-space: nowrap; }
 .ai-actions .btn-primary, .ai-actions .btn-ghost { border-radius: 8px; padding: 8px 14px; }
+
+/* Settings */
+.settings-card { width: min(680px, 100%); padding: 22px 30px 26px; }
+.settings-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.settings-head h2 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
+.settings-section { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.settings-section h3 { margin: 0 0 4px; font-size: 13.5px; font-weight: 650; color: var(--ink); }
+.settings-section .ai-card { margin-top: 10px; }
+.settings-muted { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+.settings-version { margin-top: 14px; font-family: var(--mono); font-size: 11px; }
+.settings-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.settings-badge { font-size: 11px; font-weight: 600; color: var(--warn); background: #fff4e5; border: 1px solid #f3d3a8; border-radius: 999px; padding: 2px 10px; }
+.settings-toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; }
+.settings-toggle > span { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.settings-toggle > span span { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.settings-toggle input { appearance: none; flex: none; width: 34px; height: 20px; border-radius: 999px; background: var(--line-strong); position: relative; cursor: pointer; transition: background-color 0.15s ease; margin: 0; }
+.settings-toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(6, 34, 30, 0.25); transition: transform 0.15s ease; }
+.settings-toggle input:checked { background: var(--signal); }
+.settings-toggle input:checked::after { transform: translateX(14px); }
+.settings-toggle input:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+.folder-editor { margin-top: 10px; }
+.folder-list { list-style: none; margin: 0; padding: 6px; display: grid; gap: 2px; max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.folder-list li { display: flex; align-items: center; gap: 10px; padding: 4px 6px 4px 10px; border-radius: 8px; }
+.folder-list li:hover { background: var(--surface); }
+.folder-path { flex: 1; min-width: 0; font-family: var(--mono); font-size: 11.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.folder-path::before { content: "▸ "; color: var(--signal); }
+.folder-remove { appearance: none; border: 0; background: none; font: inherit; font-size: 11.5px; color: var(--muted); padding: 4px 8px; border-radius: 6px; cursor: pointer; opacity: 0; }
+.folder-list li:hover .folder-remove, .folder-remove:focus-visible { opacity: 1; }
+.folder-remove:hover { color: var(--crit); background: #fdecec; }
+.folder-add { margin-top: 8px; }
+
+.skip-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.skip-list li { display: inline-flex; align-items: center; gap: 2px; font-family: var(--mono); font-size: 11px; color: var(--ink-2); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 2px 4px 2px 10px; }
+.skip-list button { appearance: none; border: 0; background: none; color: var(--muted); font-size: 13px; line-height: 1; width: 18px; height: 18px; border-radius: 50%; cursor: pointer; }
+.skip-list button:hover { background: var(--select); color: var(--ink); }
+.skip-add { display: flex; gap: 8px; margin-top: 10px; }
+.skip-add input { flex: 1; min-width: 0; font: inherit; font-size: 12.5px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+.skip-add input:focus { outline: 2px solid var(--signal); outline-offset: -1px; border-color: transparent; }
+.btn-ghost:disabled { opacity: 0.55; cursor: default; }
+.index-controls { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.watch-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--signal); margin-right: 6px; vertical-align: 1px; animation: pulse 2.4s ease-in-out infinite; }
+.link-button { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: var(--signal-strong); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }

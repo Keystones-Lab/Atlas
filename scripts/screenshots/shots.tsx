@@ -8,24 +8,33 @@ import { emit } from "@tauri-apps/api/event";
 const params = new URLSearchParams(location.search);
 const view = params.get("view") ?? "spotlight";
 const query = params.get("q") ?? "";
-// AI search state: ready, setup, loading, download, installing or nopython.
+// AI search state: ready, setup, loading, download or stopped.
 const ai = params.get("ai") ?? "ready";
 // Show first-run setup at this step (0 to 3); leave out for the dashboard.
 const onboard = params.get("onboard");
 const fresh = params.get("docs") === "0";
+// Open Settings over the dashboard.
+const showSettings = params.get("settings") === "1";
 if (onboard === null) localStorage.setItem("hunch.onboarded", "1");
 else localStorage.removeItem("hunch.onboarded");
-const semantic: Record<string, object> = {
-  ready: { state: "ready", message: null },
-  setup: { state: "unavailable", code: "setup", message: "AI search is not set up yet." },
-  nopython: { state: "unavailable", code: "setup", message: "AI search is not set up yet." },
-  installing: { state: "unavailable", code: "setup", message: "AI search is not set up yet." },
-  loading: { state: "loading", stage: "Loading the AI model", progress: null, message: null },
-  download: { state: "loading", stage: "Downloading the AI model", progress: 0.42, message: null },
-};
 const BACKSLASH = String.fromCharCode(92);
 const win = (p: string) => p.split("/").join(BACKSLASH);
 const home = "C:/Users/Sam";
+const semantic: Record<string, object> = {
+  ready: { state: "ready", message: null },
+  setup: { state: "unavailable", code: "setup", message: "AI search is not turned on yet." },
+  stopped: { state: "unavailable", code: "download", message: "The connection dropped." },
+  loading: { state: "loading", stage: "Loading the AI model", progress: null, message: null },
+  download: { state: "loading", stage: "Downloading the AI model", progress: 0.42, downloaded: 416e6, message: null },
+};
+for (const value of Object.values(semantic)) (value as { download_size?: number }).download_size = 991_156_000;
+const folders = ["Documents", "Desktop", "Downloads", "OneDrive", "Pictures", "Music", "Videos"];
+const settings = {
+  roots: [...folders.map((d) => win(`${home}/${d}`)), "D:" + BACKSLASH + "Archive"],
+  excludes: ["node_modules", ".git", "AppData", "dist", "build", "site-packages", win("D:/Archive/Games")],
+  watch: true,
+  ocr: true,
+};
 
 let nextId = 100;
 const hit = (name: string, folder: string, file_type: string, location: string, snippet: string, extra: object = {}) => ({
@@ -84,7 +93,11 @@ mockIPC((cmd, args) => {
     case "document_count": return fresh ? 0 : 5812;
     case "app_info": return { version: "0.1.4", shortcut: ["Ctrl", "Win", "Space"], autostart: true, ai_installed: ai !== "setup" };
     case "set_autostart": return (args as { enabled: boolean }).enabled;
-    case "get_index_roots": return ["Documents", "Desktop", "Downloads", "OneDrive", "Pictures", "Music", "Videos"].map((d) => win(`${home}/${d}`));
+    case "get_index_roots": return settings.roots;
+    case "get_settings": return settings;
+    case "save_settings": return (args as { settings: object }).settings;
+    case "index_state": return { running: !fresh && onboard === null && params.get("progress") !== "0", paused: false, watching: !fresh };
+    case "set_paused": return { running: true, paused: (args as { paused: boolean }).paused, watching: true };
     case "get_system_info": return { cpu_percent: 23.4, used_memory: 9.1 * 2 ** 30, total_memory: 16 * 2 ** 30, used_disk: 301 * 2 ** 30, total_disk: 476 * 2 ** 30 };
     case "get_processes_info": return [];
     case "get_recent_activity": return activity;
@@ -103,12 +116,7 @@ async function start() {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, query);
       input.dispatchEvent(new Event("input", { bubbles: true }));
     }
-    if (ai === "installing") {
-      void emit("ai-setup", { step: "packages", message: "Downloading AI libraries. This can take 5 to 15 minutes.", detail: "torch", code: null });
-    }
-    if (ai === "nopython") {
-      void emit("ai-setup", { step: "error", message: "Hunch needs Python 3.12 for AI search. Install it, then choose Try again.", detail: null, code: "no_python" });
-    }
+    if (showSettings) void emit("open-settings", null);
     // Walk the first-run setup forward to the requested step.
     const clickText = (labels: string) =>
       [...document.querySelectorAll("button")]

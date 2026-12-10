@@ -1,9 +1,12 @@
 use sysinfo::{Disks, System};
 mod activity;
-mod ai_setup;
 mod database;
 mod embeddings;
 mod indexer;
+mod settings;
+mod tray;
+mod watcher;
+mod winmedia;
 use activity::ActivityEvent;
 use indexer::{DocumentsType, FilePreview, IndexProgress, IndexReport, SearchHit};
 use rusqlite::Connection;
@@ -14,9 +17,53 @@ use std::sync::{Arc, Mutex};
 use tauri::{Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
-struct IndexingFlag(AtomicBool);
-/// True while setup_ai is installing, so a second click does not start another install.
-struct SetupFlag(AtomicBool);
+struct IndexingFlag {
+    running: AtomicBool,
+    /// Another run was asked for while one was running: start it when that ends.
+    again: AtomicBool,
+}
+
+#[derive(Serialize, Clone)]
+struct IndexState {
+    running: bool,
+    paused: bool,
+    watching: bool,
+}
+
+fn index_state_of(app: &tauri::AppHandle) -> IndexState {
+    IndexState {
+        running: app.state::<Arc<IndexingFlag>>().running.load(Ordering::SeqCst),
+        paused: indexer::PAUSED.load(Ordering::SeqCst),
+        watching: watcher::is_watching(),
+    }
+}
+
+/// Tell the windows and the tray that indexing started, stopped, paused or resumed.
+pub(crate) fn announce_index_state(app: &tauri::AppHandle) {
+    emit_index_state(app);
+}
+
+fn emit_index_state(app: &tauri::AppHandle) {
+    let state = index_state_of(app);
+    tray::set_paused(app, state.paused);
+    let _ = app.emit("index-state", state);
+}
+
+fn database_path(app: &tauri::AppHandle) -> PathBuf {
+    app.state::<PathBuf>().inner().clone()
+}
+
+/// Watch the chosen folders (or stop, if watching is off) and report changes.
+fn restart_watcher(app: &tauri::AppHandle, settings: &settings::Settings) {
+    let handle = app.clone();
+    let on_update: watcher::OnUpdate = Box::new(move |result| {
+        let _ = handle.emit("index-updated", (result.indexed, result.removed));
+    });
+    if let Err(error) = watcher::restart(&database_path(app), settings, on_update) {
+        eprintln!("Could not watch folders: {error}");
+    }
+    emit_index_state(app);
+}
 /// The Spotlight shortcut that was registered, such as "ctrl+super+space".
 struct SpotlightShortcut(Mutex<Option<String>>);
 
@@ -53,6 +100,10 @@ struct ProcessInfo {
     cpu_usage: f32,
     memory_used: u64,
     process_id: u32,
+}
+
+pub(crate) fn show_spotlight(app: &tauri::AppHandle) {
+    show_spotlight_only(app);
 }
 
 fn show_spotlight_only(app: &tauri::AppHandle) {
@@ -145,16 +196,18 @@ fn get_recent_activity(
 }
 
 #[tauri::command]
-fn get_index_roots() -> Result<Vec<String>, String> {
-    indexer::default_index_roots_display()
+fn get_index_roots(db: State<'_, Arc<Mutex<Connection>>>) -> Result<Vec<String>, String> {
+    let conn = db.lock().map_err(|e| e.to_string())?;
+    Ok(settings::load(&conn).roots)
 }
 
 #[tauri::command]
-fn debug_list_files() -> Result<Vec<String>, String> {
-    let roots = indexer::default_index_roots()?;
+fn debug_list_files(db: State<'_, Arc<Mutex<Connection>>>) -> Result<Vec<String>, String> {
+    let settings = settings::load(&*db.lock().map_err(|e| e.to_string())?);
+    let filter = settings::Filter::new(&settings);
     let mut all = Vec::new();
-    for root in roots {
-        let mut paths = indexer::list_text_files(&root.to_string_lossy())?;
+    for root in settings.roots {
+        let mut paths = indexer::list_text_files(&root, &filter)?;
         all.append(&mut paths);
         if all.len() > 200 {
             all.truncate(200);
@@ -179,14 +232,17 @@ struct IndexDoneEvent {
 
 fn spawn_index(app: tauri::AppHandle, flag: Arc<IndexingFlag>) -> Result<(), String> {
     if flag
-        .0
+        .running
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
         .is_err()
     {
-        return Err("Indexing is already running".into());
+        // Folders changed while indexing: read again once this run ends.
+        flag.again.store(true, Ordering::SeqCst);
+        return Ok(());
     }
+    emit_index_state(&app);
 
-    std::thread::spawn(move || {
+    std::thread::spawn(move || loop {
         let result = (|| -> Result<IndexReport, String> {
             let conn = database::open_connection(app.state::<PathBuf>().inner())
                 .map_err(|e| e.to_string())?;
@@ -195,7 +251,11 @@ fn spawn_index(app: tauri::AppHandle, flag: Arc<IndexingFlag>) -> Result<(), Str
             })
         })();
 
-        flag.0.store(false, Ordering::SeqCst);
+        let again = flag.again.swap(false, Ordering::SeqCst);
+        if !again {
+            flag.running.store(false, Ordering::SeqCst);
+            emit_index_state(&app);
+        }
         match result {
             Ok(report) => {
                 println!(
@@ -244,6 +304,18 @@ fn spawn_index(app: tauri::AppHandle, flag: Arc<IndexingFlag>) -> Result<(), Str
                     },
                 );
             }
+        }
+        if !again {
+            // After the first index, start watching so the index stays current.
+            if !watcher::is_watching() {
+                if let Ok(conn) = database::open_connection(&database_path(&app)) {
+                    let settings = settings::load(&conn);
+                    if settings.watch {
+                        restart_watcher(&app, &settings);
+                    }
+                }
+            }
+            break;
         }
     });
 
@@ -347,34 +419,90 @@ fn start_semantic() {
     embeddings::start_in_background();
 }
 
-/// Install AI search: a private Python environment with the pinned packages.
-/// Progress arrives as "ai-setup" events; the model then starts loading.
+/// Turn on AI search: download the model (about 990 MB, once), then load it.
+/// The UI follows progress through semantic_status.
 #[tauri::command]
-fn setup_ai(app: tauri::AppHandle, flag: State<'_, Arc<SetupFlag>>) -> Result<(), String> {
-    let flag = flag.inner().clone();
-    if flag.0.swap(true, Ordering::SeqCst) {
-        return Err("AI search is already being set up".into());
-    }
-    let data = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
-    std::thread::spawn(move || {
-        let emit = |event: ai_setup::SetupEvent| {
-            let _ = app.emit("ai-setup", event);
-        };
-        match ai_setup::install(&data, &emit) {
-            Ok(_) => {
-                emit(ai_setup::SetupEvent {
-                    step: "done",
-                    message: "AI libraries installed".into(),
-                    detail: None,
-                    code: None,
-                });
-                embeddings::start_in_background();
-            }
-            Err(error) => emit(error),
+fn setup_ai() {
+    std::thread::spawn(|| {
+        if let Err(error) = embeddings::install() {
+            eprintln!("AI search setup stopped: {error}");
         }
-        flag.0.store(false, Ordering::SeqCst);
     });
-    Ok(())
+}
+
+/// Stop the model download. What arrived is kept, so the next try resumes.
+#[tauri::command]
+fn cancel_ai_setup() {
+    embeddings::cancel_install();
+}
+
+#[tauri::command]
+fn get_settings(db: State<'_, Arc<Mutex<Connection>>>) -> Result<settings::Settings, String> {
+    Ok(settings::load(&*db.lock().map_err(|e| e.to_string())?))
+}
+
+/// Save indexing settings and act on them: forget removed folders, rewatch, and
+/// read what became searchable.
+#[tauri::command]
+async fn save_settings(app: tauri::AppHandle, settings: settings::Settings) -> Result<settings::Settings, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let conn = database::open_connection(&database_path(&app)).map_err(|e| e.to_string())?;
+        let old = settings::load(&conn);
+        let new = settings::save(&conn, settings)?;
+        let same = |a: &str, b: &str| a.eq_ignore_ascii_case(b);
+        for root in old.roots.iter().filter(|r| !new.roots.iter().any(|n| same(n, r))) {
+            let _ = indexer::remove_under(&conn, root);
+        }
+        let added_root = new.roots.iter().any(|r| !old.roots.iter().any(|o| same(o, r)));
+        let excludes_changed = old.excludes != new.excludes;
+        if excludes_changed {
+            let _ = indexer::forget_skipped(&conn, &new);
+        }
+        if old.roots != new.roots || old.watch != new.watch || excludes_changed {
+            restart_watcher(&app, &new);
+        }
+        let read_more = added_root
+            || old.excludes.iter().any(|e| !new.excludes.contains(e))
+            || (new.ocr && !old.ocr);
+        if read_more {
+            let flag = app.state::<Arc<IndexingFlag>>().inner().clone();
+            spawn_index(app.clone(), flag)?;
+        }
+        let _ = app.emit("settings-changed", &new);
+        let _ = app.emit("index-updated", (0, 0));
+        Ok(new)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Ask for a folder or drive with the Windows folder picker.
+#[tauri::command]
+async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
+    use tauri_plugin_dialog::DialogExt;
+    let (send, receive) = std::sync::mpsc::channel();
+    app.dialog()
+        .file()
+        .set_title("Choose a folder for Hunch to read")
+        .pick_folder(move |folder| {
+            let _ = send.send(folder.and_then(|f| f.into_path().ok()).map(|p| p.to_string_lossy().into_owned()));
+        });
+    tauri::async_runtime::spawn_blocking(move || receive.recv().ok().flatten())
+        .await
+        .ok()
+        .flatten()
+}
+
+#[tauri::command]
+fn index_state(app: tauri::AppHandle) -> IndexState {
+    index_state_of(&app)
+}
+
+#[tauri::command]
+fn set_paused(app: tauri::AppHandle, paused: bool) -> IndexState {
+    indexer::PAUSED.store(paused, Ordering::SeqCst);
+    emit_index_state(&app);
+    index_state_of(&app)
 }
 
 #[derive(Serialize)]
@@ -383,7 +511,7 @@ struct AppInfo {
     /// Keys of the registered Spotlight shortcut, such as ["Ctrl", "Win", "Space"].
     shortcut: Option<Vec<String>>,
     autostart: bool,
-    /// Whether AI search has a Python runtime to start, installed or configured.
+    /// Whether the AI model is downloaded.
     ai_installed: bool,
 }
 
@@ -405,7 +533,7 @@ fn app_info(app: tauri::AppHandle, shortcut: State<'_, SpotlightShortcut>) -> Ap
         version: app.package_info().version.to_string(),
         shortcut: keys,
         autostart: autostart_enabled(),
-        ai_installed: embeddings::python_path().is_some(),
+        ai_installed: embeddings::installed(),
     }
 }
 
@@ -437,12 +565,16 @@ fn quit_app(app: tauri::AppHandle) {
     app.exit(0);
 }
 
+pub use winmedia::run_pdf_helper;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Starting Hunch again shows the running one instead of a second copy.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| tray::show_main(app)))
         .plugin(tauri_plugin_opener::init())
-        .manage(Arc::new(IndexingFlag(AtomicBool::new(false))))
-        .manage(Arc::new(SetupFlag(AtomicBool::new(false))))
+        .plugin(tauri_plugin_dialog::init())
+        .manage(Arc::new(IndexingFlag { running: AtomicBool::new(false), again: AtomicBool::new(false) }))
         .manage(SpotlightShortcut(Mutex::new(None)))
         .setup(|app| {
             let path = app.path().app_local_data_dir()?.join("hunch.db");
@@ -460,28 +592,40 @@ pub fn run() {
                 legacy.push(dir.join("database/atlas.db"));
             }
             let conn = database::init(&path, &legacy)?;
+            let settings = settings::load(&conn);
+            let documents: i64 = conn.query_row("SELECT COUNT(*) FROM documents", [], |r| r.get(0)).unwrap_or(0);
             app.manage(path);
 
             // Load EmbeddingGemma as soon as Hunch starts, so it is ready by the
             // first search. Until then, search answers from the keyword index.
-            embeddings::set_managed_python(ai_setup::python_in(&ai_setup::env_dir(
-                &app.path().app_local_data_dir()?,
-            )));
+            embeddings::set_data_dir(&app.path().app_local_data_dir()?);
             embeddings::start_in_background();
 
-            // Started by Windows at sign-in: stay out of the way until needed.
-            if std::env::args().any(|arg| arg == "--minimized") {
+            // Started by Windows at sign-in: wait in the tray until needed.
+            if !std::env::args().any(|arg| arg == "--minimized") {
                 if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.minimize();
+                    let _ = window.show();
+                    let _ = window.set_focus();
                 }
             }
+            tray::create(app.handle())?;
 
             let db = Arc::new(Mutex::new(conn));
             app.manage(db.clone());
             activity::start_tracker(app.handle().clone(), db);
 
-            // Do not auto-index on every launch. Index only when the user clicks
-            // Update index (incremental hash skip still applies then).
+            // Once there is an index, keep it current: watch the folders, and
+            // catch up on what changed while Hunch was closed. The first index
+            // waits for the user to start it.
+            if documents > 0 && settings.watch {
+                restart_watcher(app.handle(), &settings);
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(20));
+                    let flag = handle.state::<Arc<IndexingFlag>>().inner().clone();
+                    let _ = spawn_index(handle, flag);
+                });
+            }
 
             #[cfg(desktop)]
             {
@@ -533,13 +677,12 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            // Closing hides to the tray, so the shortcut and watcher keep working.
+            // Quit is in the tray menu.
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                let result = match window.label() {
-                    "main" => window.minimize(),
-                    "spotlight" => window.hide(),
-                    _ => return,
-                };
-                if result.is_ok() { api.prevent_close(); }
+                if matches!(window.label(), "main" | "spotlight") && window.hide().is_ok() {
+                    api.prevent_close();
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -559,6 +702,12 @@ pub fn run() {
             semantic_status,
             start_semantic,
             setup_ai,
+            cancel_ai_setup,
+            get_settings,
+            save_settings,
+            pick_folder,
+            index_state,
+            set_paused,
             app_info,
             set_autostart,
             quit_app

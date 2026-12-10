@@ -3,5 +3,9 @@
 
 // this is the main function call when starting the application
 fn main() {
+    // Hunch also runs as its own helper for reading scanned PDFs.
+    if files_lib::run_pdf_helper() {
+        return;
+    }
     files_lib::run();
 }

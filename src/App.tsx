@@ -5,10 +5,12 @@ import { listen } from "@tauri-apps/api/event";
 import "./App.css";
 import "./Onboarding.css";
 import { useFileSearch } from "./useFileSearch";
-import { useSemanticStatus } from "./useSemanticStatus";
+import { isDownloading, useSemanticStatus } from "./useSemanticStatus";
 import { onboarding, useAiSetup, useAppInfo } from "./useAppInfo";
 import Onboarding, { Keys } from "./Onboarding";
 import AiSearchCard from "./AiSearchCard";
+import SettingsPanel from "./Settings";
+import { useSettings } from "./useSettings";
 
 const EXAMPLES = [
   "meeting notes about the budget",
@@ -70,13 +72,15 @@ interface IndexDoneEvent {
 
 function progressMessage(p: IndexProgress) {
   if (p.phase === "scanning") return "Looking through your folders…";
-  if (p.phase === "loading_model") return "Starting the AI model. The first time can take a minute…";
+  if (p.phase === "loading_model") return "Starting the AI model…";
+  if (p.phase === "paused") return "Paused. Resume to keep reading your files.";
+  if (p.phase === "cleaning") return "Forgetting files that were moved or deleted…";
   const done = p.total ? ` · ${p.scanned.toLocaleString()} of ${p.total.toLocaleString()}` : "";
   return `Reading files${done} · ${p.indexed.toLocaleString()} new · ${p.skipped.toLocaleString()} unchanged`;
 }
 
 interface IndexProgress {
-  phase: "scanning" | "loading_model" | "indexing";
+  phase: "scanning" | "loading_model" | "indexing" | "paused" | "cleaning";
   total: number;
   indexed: number;
   skipped: number;
@@ -176,7 +180,6 @@ function App() {
   const [activity, setActivity] = useState<ActivityEvent | null>(null);
   const [history, setHistory] = useState<ActivityEvent[]>([]);
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
-  const [indexRoots, setIndexRoots] = useState<string[]>([]);
   const [revision, setRevision] = useState(0);
   const [query, setQuery] = useState("");
   const { hits, searching, stale, error: searchError } = useFileSearch(query, revision);
@@ -190,6 +193,9 @@ function App() {
   const semantic = useSemanticStatus();
   const setup = useAiSetup(semantic.refresh);
   const { info, setAutostart } = useAppInfo();
+  const settingsApi = useSettings();
+  const indexRoots = settingsApi.settings?.roots ?? [];
+  const [showSettings, setShowSettings] = useState(false);
   const [onboardingStep, setOnboardingStep] = useState<number | null>(() => (onboarding.done() ? null : 0));
   const shortcut = info?.shortcut ?? null;
   const indexFraction =
@@ -287,17 +293,7 @@ function App() {
       }
     }
 
-    async function loadRoots() {
-      try {
-        const roots = await invoke<string[]>("get_index_roots");
-        if (!cancelled) setIndexRoots(roots);
-      } catch (error) {
-        console.error("Failed to load index roots", error);
-      }
-    }
-
     refreshMetrics();
-    loadRoots();
 
     const metricsTimer = window.setInterval(refreshMetrics, 2000);
     const clockTimer = window.setInterval(() => setClock(new Date()), 1000);
@@ -325,7 +321,6 @@ function App() {
       setIndexing(false);
       setProgress(null);
       if (event.payload.ok) {
-        setIndexRoots(event.payload.roots);
         const { indexed, skipped, scanned } = event.payload;
         if (event.payload.error) {
           setIndexMessage(`${indexed} indexed. ${event.payload.error}`);
@@ -345,6 +340,15 @@ function App() {
       await loadDocuments();
     });
 
+    // The folder watcher indexed or removed files: show them.
+    const unlistenUpdated = listen("index-updated", () => {
+      if (!cancelled) void loadDocuments();
+    });
+    // The tray menu's Settings item.
+    const unlistenSettings = listen("open-settings", () => {
+      if (!cancelled) setShowSettings(true);
+    });
+
     // Subscribe first so completion between mount and the initial read cannot be missed.
     void unlistenDone.then(() => { if (!cancelled) void loadDocuments(); });
     void unlistenPromise.then(() => { if (!cancelled) void loadHistory(); });
@@ -356,6 +360,8 @@ function App() {
       unlistenPromise.then((unlisten) => unlisten());
       unlistenProgress.then((unlisten) => unlisten());
       unlistenDone.then((unlisten) => unlisten());
+      unlistenUpdated.then((unlisten) => unlisten());
+      unlistenSettings.then((unlisten) => unlisten());
     };
   }, []);
 
@@ -410,11 +416,8 @@ function App() {
             <kbd>Space</kbd>
           </button> */}
           <button className="btn-ghost" onClick={() => setOnboardingStep(0)}>Getting started</button>
-          <button className="btn-ghost" onClick={() => void invoke("quit_app")}>Quit Hunch</button>
-          <SemanticPill
-            status={setup.running ? { ...semantic, state: "loading", stage: "Setting up AI search", progress: null } : semantic}
-            onClick={() => setOnboardingStep(2)}
-          />
+          <button className="btn-ghost" onClick={() => setShowSettings(true)}>Settings</button>
+          <SemanticPill status={semantic} onClick={() => setShowSettings(true)} />
           <span className="status">
             <span className="status-dot" />
             Live
@@ -482,8 +485,11 @@ function App() {
           <section className="index-panel">
             <div className="section-label">Remember</div>
             <p className="index-copy">
-              Hunch reads your files once to build a private index on this
-              PC. Updates only read new and changed files.
+              {settingsApi.state.paused
+                ? "Indexing is paused. Search still works with what Hunch already read."
+                : settingsApi.state.watching
+                  ? "Watching your folders. New and changed files are searchable within seconds."
+                  : "Hunch reads your files once to build a private index on this PC. Updates only read new and changed files."}
             </p>
             <button
               type="button"
@@ -512,7 +518,18 @@ function App() {
             {indexing && progress?.current_path && progress.phase === "indexing" ? (
               <p className="index-path" title={progress.current_path}>{progress.current_path}</p>
             ) : null}
-            <p className="index-meta">{documentTotal.toLocaleString()} files remembered</p>
+            <div className="index-controls">
+              {indexing || settingsApi.state.paused ? (
+                <button type="button" className="btn-ghost" onClick={() => void settingsApi.setPaused(!settingsApi.state.paused)}>
+                  {settingsApi.state.paused ? "Resume" : "Pause"}
+                </button>
+              ) : null}
+              <button type="button" className="btn-ghost" onClick={() => setShowSettings(true)}>Choose folders</button>
+            </div>
+            <p className="index-meta">
+              {settingsApi.state.watching ? <span className="watch-dot" aria-hidden /> : null}
+              {documentTotal.toLocaleString()} files remembered
+            </p>
             {indexRoots.length > 0 ? (
               <ul className="root-list">
                 {indexRoots.map((root) => (
@@ -586,7 +603,7 @@ function App() {
               <p>
                 {mainTab === "search"
                   ? shortcut
-                    ? `Search from any app with ${shortcut.join("+")}, even while Hunch is minimized`
+                    ? `Search from any app with ${shortcut.join("+")}, even when Hunch is closed to the tray`
                     : "Search your files by meaning or by exact words"
                   : mainTab === "processes"
                     ? "Top CPU consumers · live sample"
@@ -633,7 +650,7 @@ function App() {
                           <span>files remembered</span>
                         </div>
                         <div>
-                          <strong>{semantic.state === "ready" ? "On" : semantic.state === "loading" ? "Starting" : setup.running ? "Installing" : "Off"}</strong>
+                          <strong>{semantic.state === "ready" ? "On" : isDownloading(semantic) ? `${Math.round((semantic.progress ?? 0) * 100)}%` : semantic.state === "loading" ? "Starting" : "Off"}</strong>
                           <span>AI search</span>
                         </div>
                         <div>
@@ -644,7 +661,10 @@ function App() {
                       {documentTotal === 0 && !indexing ? (
                         <div className="home-cta">
                           <button type="button" className="btn-primary btn-large" onClick={handleIndex}>Index this PC</button>
-                          <span>Reads your Documents, Desktop, Downloads and media folders. Your files stay where they are.</span>
+                          <span>
+                            Reads {indexRoots.length > 0 ? `${indexRoots.length} folders` : "your Documents, Desktop, Downloads and media folders"}.
+                            Your files stay where they are. <button type="button" className="link-button" onClick={() => setShowSettings(true)}>Choose folders</button>
+                          </span>
                         </div>
                       ) : null}
                       {semantic.state !== "ready" ? <AiSearchCard status={semantic} setup={setup} /> : null}
@@ -793,10 +813,21 @@ function App() {
           </div>
         </main>
       </div>
+      {showSettings ? (
+        <SettingsPanel
+          api={settingsApi}
+          status={semantic}
+          setup={setup}
+          info={info}
+          setAutostart={setAutostart}
+          onIndex={handleIndex}
+          onClose={() => setShowSettings(false)}
+        />
+      ) : null}
       {onboardingStep !== null ? (
         <Onboarding
+          settings={settingsApi}
           initialStep={onboardingStep}
-          roots={indexRoots}
           documents={documentTotal}
           indexing={indexing}
           indexMessage={indexMessage}

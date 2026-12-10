@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 
 export interface AppInfo {
   version: string;
@@ -33,37 +32,24 @@ export function useAppInfo() {
   return { info, reload, setAutostart };
 }
 
-export interface SetupEvent {
-  step: "python" | "environment" | "packages" | "done" | "error";
-  message: string;
-  detail: string | null;
-  code: "no_python" | null;
-}
-
-/** Installs AI search and follows its progress. */
-export function useAiSetup(onDone?: () => void) {
-  const [event, setEvent] = useState<SetupEvent | null>(null);
-  const running = event != null && event.step !== "done" && event.step !== "error";
-
-  useEffect(() => {
-    const unlisten = listen<SetupEvent>("ai-setup", e => {
-      setEvent(e.payload);
-      if (e.payload.step === "done") onDone?.();
-    });
-    return () => { void unlisten.then(fn => fn()); };
-  }, [onDone]);
-
+/** Turns on AI search: downloads the model once, then loads it. Progress comes
+ *  from the semantic status, which polls while the download runs. */
+export function useAiSetup(refresh: () => void) {
   const start = useCallback(async () => {
-    setEvent({ step: "python", message: "Looking for Python", detail: null, code: null });
     try {
       await invoke("setup_ai");
-    } catch (error) {
-      setEvent({ step: "error", message: String(error), detail: null, code: null });
+    } finally {
+      refresh();
     }
-  }, []);
-
-  return { event, running, start };
+  }, [refresh]);
+  const cancel = useCallback(async () => {
+    await invoke("cancel_ai_setup");
+    refresh();
+  }, [refresh]);
+  return { start, cancel };
 }
+
+export type AiSetup = ReturnType<typeof useAiSetup>;
 
 const ONBOARDED = "hunch.onboarded";
 export const onboarding = {
