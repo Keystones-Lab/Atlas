@@ -43,6 +43,37 @@
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
   </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      { "@type": "Question", "name": "Is Hunch really free?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Yes. Hunch is open source under the Apache 2.0 licence. There is no paid tier." } },
+      { "@type": "Question", "name": "Does Hunch need a fast computer?",
+        "acceptedAnswer": { "@type": "Answer", "text": "No. Any 64-bit PC running Windows 10 or 11 works. The first full index takes a while on a laptop. Updates after that are quick." } },
+      { "@type": "Question", "name": "How do I turn on AI search in Hunch?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Keyword search works right after install. AI search needs Python 3.12 and a one-time setup, covered in the setup guide on GitHub." } },
+      { "@type": "Question", "name": "How is Hunch different from Windows Search?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Windows Search matches the words you type. Hunch also understands meaning, looks inside photos and recordings, and ranks both kinds of match together." } }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "Hunch",
+    "url": "{{SITE_URL}}/",
+    "publisher": {
+      "@type": "Organization",
+      "name": "Hunch",
+      "url": "{{SITE_URL}}/",
+      "logo": "{{SITE_URL}}/assets/hunch-512.png",
+      "sameAs": ["{{GITHUB}}"]
+    }
+  }
+  </script>
 </head>
 <body>
   <header class="nav">

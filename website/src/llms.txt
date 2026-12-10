@@ -1,0 +1,26 @@
+# Hunch
+
+> Hunch is a free, open-source (Apache 2.0) desktop search app for Windows 10 and 11. It finds files by what they mean and by the exact words in them, including inside documents, PDFs, slides, photos, audio recordings and videos. Everything runs on the user's PC: no account, no cloud, no telemetry.
+
+Key facts:
+
+- Platform: Windows 10 and 11, 64-bit. Price: free, no paid tier.
+- Search by meaning: uses Google's EmbeddingGemma model, which runs locally and works offline after a one-time download.
+- Search by keyword: exact matches for invoice numbers, error codes, function names and parts of file names, using SQLite FTS5 with BM25 ranking.
+- Hybrid ranking: the keyword and meaning results are combined with Reciprocal Rank Fusion, so a passage both methods agree on comes first.
+- File types: PDF, DOCX, PPTX, TXT, MD, HTML, CSV, JSON, SQL, source code, JPG, PNG, WEBP, MP3, WAV, FLAC, MP4, MOV, MKV.
+- Opens from any app with the shortcut Ctrl+Win+Space.
+- The whole index is one local database file in the app data folder.
+- Difference from Windows Search: Windows Search matches the words typed; Hunch also understands meaning, looks inside photos and recordings, and ranks both kinds of match together.
+
+## Pages
+
+- [Home]({{SITE_URL}}/): what Hunch does, features, privacy and FAQ
+- [Semantic search vs keyword search]({{SITE_URL}}/semantic-vs-keyword-search): how each method works, where each wins, and why hybrid search beats both
+- [Changelog]({{SITE_URL}}/changelog): every release
+- [Privacy]({{SITE_URL}}/privacy): the app collects nothing; what the website measures
+
+## Optional
+
+- [Source code and setup guide]({{GITHUB}})
+- [Report a bug]({{GITHUB}}/issues)
