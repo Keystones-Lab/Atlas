@@ -19,7 +19,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-opener = "2"
 tauri-plugin-global-shortcut = "2"
 serde = { version = "1", features = ["derive"] }
@@ -30,3 +30,30 @@ active-win-pos-rs = "0.11"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 pdf-extract = "0.7"
 zip = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+ort = "=2.0.0-rc.15"
+tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "bmp", "gif", "tiff"] }
+symphonia = { version = "0.5", default-features = false, features = ["wav", "pcm", "mp3", "flac", "ogg", "vorbis", "isomp4", "aac"] }
+realfft = "3.5"
+ureq = { version = "3", default-features = false, features = ["native-tls", "gzip"] }
+sha2 = "0.10"
+notify-debouncer-full = "0.8"
+
+[target.'cfg(windows)'.dependencies]
+windows-collections = "0.3"
+windows = { version = "0.62", features = [
+    "Foundation",
+    "Foundation_Collections",
+    "Data_Pdf",
+    "Globalization",
+    "Graphics_Imaging",
+    "Media_Editing",
+    "Media_MediaProperties",
+    "Media_Ocr",
+    "Storage",
+    "Storage_Streams",
+    "Win32_System_Com",
+    "Win32_System_Threading",
+] }

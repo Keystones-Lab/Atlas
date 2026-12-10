@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import AiSearchCard from "./AiSearchCard";
-import type { AppInfo, SetupEvent } from "./useAppInfo";
+import { FolderEditor } from "./Settings";
+import type { AiSetup, AppInfo } from "./useAppInfo";
+import type { SettingsApi } from "./useSettings";
 import type { SemanticStatus } from "./useSemanticStatus";
 
 export function Keys({ keys, size = "md" }: { keys: string[]; size?: "md" | "lg" }) {
@@ -19,14 +21,14 @@ export function Keys({ keys, size = "md" }: { keys: string[]; size?: "md" | "lg"
 
 interface Props {
   initialStep?: number;
-  roots: string[];
   documents: number;
   indexing: boolean;
   indexMessage: string | null;
   indexFraction: number | null;
   onIndex: () => void;
   status: SemanticStatus & { refresh: () => void };
-  setup: { event: SetupEvent | null; running: boolean; start: () => void };
+  setup: AiSetup;
+  settings: SettingsApi;
   info: AppInfo | null;
   setAutostart: (enabled: boolean) => Promise<void>;
   onClose: () => void;
@@ -35,7 +37,7 @@ interface Props {
 const STEPS = ["Welcome", "Your files", "AI search", "Shortcut"];
 
 export default function Onboarding(props: Props) {
-  const { roots, documents, indexing, indexMessage, indexFraction, onIndex, status, setup, info, setAutostart, onClose } = props;
+  const { settings, documents, indexing, indexMessage, indexFraction, onIndex, status, setup, info, setAutostart, onClose } = props;
   const [step, setStep] = useState(props.initialStep ?? 0);
   const [autostart, setAutostartChoice] = useState(true);
   const [triedShortcut, setTriedShortcut] = useState(false);
@@ -92,21 +94,16 @@ export default function Onboarding(props: Props) {
           <section className="onboarding-body">
             <h2 id="onboarding-title">Hunch will read these folders</h2>
             <p className="onboarding-lead">
-              It reads the text, pages and slides inside your files to build a private index on this PC.
-              Your files are never moved or changed. After the first run, only new and changed files are read.
+              It reads the text, pages and slides inside your files, and the words in screenshots and scans,
+              to build a private index on this PC. Your files are never moved or changed. After that, Hunch
+              watches these folders and keeps up as you add and edit files.
             </p>
-            {roots.length > 0 ? (
-              <ul className="onboarding-folders">
-                {roots.map(root => <li key={root} title={root}>{root}</li>)}
-              </ul>
-            ) : (
-              <p className="onboarding-muted">Finding your folders…</p>
-            )}
+            <FolderEditor api={settings} />
             <label className="onboarding-check">
               <input type="checkbox" checked={autostart} onChange={e => setAutostartChoice(e.target.checked)} />
               <span>
                 <strong>Start Hunch when I sign in</strong>
-                <span>It opens minimized, so search is ready the moment you need it.</span>
+                <span>It waits in the notification area, so search is ready the moment you need it.</span>
               </span>
             </label>
             <div className="onboarding-actions">
@@ -138,7 +135,7 @@ export default function Onboarding(props: Props) {
             <div className="onboarding-actions">
               <button type="button" className="btn-ghost" onClick={() => setStep(1)}>Back</button>
               <button type="button" className="btn-primary btn-large" onClick={() => setStep(3)}>
-                {status.state === "ready" || status.state === "loading" || setup.running ? "Continue" : "Continue without AI"}
+                {status.state === "ready" || status.state === "loading" ? "Continue" : "Continue without AI"}
               </button>
             </div>
           </section>

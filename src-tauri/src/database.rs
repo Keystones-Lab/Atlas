@@ -93,6 +93,17 @@ pub fn migrate(conn: &Connection) -> Result<()> {
             INSERT INTO chunks_fts(rowid, content) VALUES (new.id, new.content);
          END;",
     )?;
+    // Scanned PDFs indexed before Hunch could OCR them: read them again once.
+    let rescanned: Option<String> = conn
+        .query_row("SELECT value FROM schema_meta WHERE key = 'scanned_pdfs'", [], |r| r.get(0))
+        .optional()?;
+    if rescanned.is_none() {
+        conn.execute_batch(
+            "UPDATE documents SET hash = '' WHERE id IN
+                (SELECT document_id FROM chunks WHERE content LIKE '%PDF has little extractable text%');
+             INSERT INTO schema_meta(key, value) VALUES ('scanned_pdfs', 'ocr1');",
+        )?;
+    }
     Ok(())
 }
 

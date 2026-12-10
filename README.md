@@ -21,9 +21,10 @@ It also quietly keeps track of which app and window you’re using, so you can g
 - Browse a scrollable **focus history** of recent app and window switches
 
 ### Remember
-- Index common folders on your PC: **Documents**, **Desktop**, **Downloads**, **OneDrive**, **Pictures**, **Music**, and **Videos**
-- Remember everyday file types such as text, PDFs, Word docs, PowerPoint decks, and common code files
-- After the first scan, updates are smarter — Hunch mostly picks up **new or changed** files instead of starting from scratch every time
+- Index the folders you choose. It starts with **Documents**, **Desktop**, **Downloads**, **OneDrive**, **Pictures**, **Music** and **Videos**; add any folder or drive (such as `D:\`) and skip folders by name (`node_modules`) or path (`D:\Games`) in **Settings**
+- Remember everyday file types such as text, PDFs, Word docs, PowerPoint decks, common code files, photos, recordings and videos
+- Read the words in screenshots, photos of documents and scanned PDFs with the OCR built into Windows
+- Stay up to date on its own: after the first index, Hunch watches your folders and indexes new, changed, renamed and deleted files within seconds. It also catches up on changes made while it was closed
 
 ### Find
 - Search by a phrase you remember from *inside* a file — not just the name
@@ -41,27 +42,26 @@ It also quietly keeps track of which app and window you’re using, so you can g
 
 ---
 
-## Set up local semantic search on Windows
+## Turn on AI search
 
-Hunch uses Google's EmbeddingGemma 2 for documents and media. Keyword search works straight after install. To add AI search, choose **Turn on AI search** in the app, either during first-run setup or from the status chip at the top right. Hunch then:
+Hunch uses Google's EmbeddingGemma 2 for documents and media, run inside the app with ONNX Runtime. Keyword search works straight after install. To add AI search, choose **Turn on AI search** during first-run setup, in **Settings**, or from the status chip at the top right. Hunch downloads the model once (about 990 MB, from [onnx-community/embeddinggemma-2-ONNX](https://huggingface.co/onnx-community/embeddinggemma-2-ONNX), pinned to one revision and checked against SHA-256 hashes) to `%LOCALAPPDATA%\<app id>\models`. A stopped download resumes where it left off.
 
-1. Finds Python 3.12 (3.11, 3.13 and 3.14 also work). If none is installed, it links to Python 3.12 in the Microsoft Store.
-2. Creates a private environment in its data folder, `%LOCALAPPDATA%\com.keystoneslab.hunch\ai-runtime`, and installs the pinned packages from `src-tauri/embedding-requirements.txt`.
-3. Downloads the model weights (about 1.5 GB) to the Hugging Face cache once, showing progress.
+After that, everything runs on the PC with no internet connection and nothing else to install. The model loads in about three seconds when Hunch starts.
 
-After that, inference runs on the PC and needs no internet connection. The model starts loading as soon as Hunch opens, so it is usually ready by the first search.
+| Part | File | Size |
+|---|---|---|
+| Text model (search, documents) | `model_fp16.onnx` | 542 MB |
+| Image encoder (pictures, video frames) | `vision_encoder_q4.onnx` | 109 MB |
+| Audio encoder (recordings) | `audio_encoder_quantized.onnx` | 340 MB |
 
-For development, create the environment yourself. Development builds detect the project's `.venv`:
+Vectors match the original PyTorch model (cosine similarity 0.99999 for text, 0.98 for pictures, 0.996 for audio), so indexes built by earlier versions keep working without re-indexing.
+
+For development, set `HUNCH_MODEL_DIR` to a folder holding those files and `tokenizer.json` to skip the download. The accuracy tests compare with reference vectors from the Python pipeline:
 
 ```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r src-tauri/embedding-requirements.txt
-npm run tauri dev
+$env:HUNCH_MODEL_DIR = "C:\models\embeddinggemma-2-onnx"
+cargo test --release --manifest-path src-tauri/Cargo.toml --lib -- --ignored
 ```
-
-To use another interpreter, set the user environment variable `HUNCH_PYTHON` to its absolute path. It takes priority over the environment Hunch installs.
-
-Choose **Update index** once after upgrading. Hunch imports the old catalog and focus history when it finds the previous database, then builds vectors for the files it can still read. You can browse the Library and search during conversion.
 
 ### How search works
 
@@ -71,16 +71,16 @@ Hunch runs two searches for every query and merges them:
 |---|---|---|
 | Finds | The exact words you typed: `ERR_4021`, `INV-2291`, `parse_config` | Passages that mean the same thing: *"fix a leaking sink"* finds *"replace the worn washer"* |
 | Works on | Text | Text, images, audio and video |
-| Needs | Nothing | The local Python runtime and model |
+| Needs | Nothing | The model, downloaded once |
 
-The two ranked lists are combined with Reciprocal Rank Fusion, so a passage both methods agree on comes first. Keyword search is always on. If Python or the model is missing, Hunch indexes files for keywords only and embeds them on a later **Update index** once the model is available. The model loads in the background at startup, and search uses it as soon as it is ready. Each later update re-embeds changed files. Search compares your query with passages, slides, PDF text, images, audio (WAV, FLAC, MP3, OGG), and up to eight frames sampled across each video. Image-only PDFs currently have a filename or extraction notice. Files larger than 80 MB are skipped.
+The two ranked lists are combined with Reciprocal Rank Fusion, so a passage both methods agree on comes first. Keyword search is always on. Without the model, Hunch indexes files for keywords only and embeds them on a later update once AI search is on. Search compares your query with passages, slides, PDF text, text read from pictures and scanned PDF pages (up to 40 pages each), images, audio (WAV, FLAC, MP3, OGG, M4A; the first 30 seconds), and up to eight frames sampled across each video. Documents are indexed before media, so they are searchable sooner. Files larger than 80 MB are skipped.
 
-Closing the dashboard minimizes it so Spotlight remains available. Restore it from the taskbar. Choose **Quit Hunch** in the dashboard to exit.
+Closing the dashboard keeps Hunch in the notification area, so Spotlight and the folder watcher keep working. Its tray menu has **Search**, **Open Hunch**, **Pause indexing**, **Settings** and **Quit Hunch**. When Hunch starts at sign-in, it starts in the tray.
 
 ## How do you use it?
 
 1. **Open Hunch**
-2. Click **Index this PC** (later it may say **Update index**) and let it finish in the background — you can keep using the app while it works
+2. Click **Index this PC** and let it finish in the background — you can keep using the app while it works, and pause it from the tray. After that, Hunch keeps the index current on its own
 3. Search from the **Find** tab, or open **Spotlight** anytime
 4. Type a phrase you remember → pick a result → **Open** the file
 5. Optionally check **Active window**, **Focus history**, **Library**, or the machine / process views when you want more context
@@ -93,7 +93,7 @@ Try one of these (Hunch uses the first one that works on your PC):
 - **Ctrl + Shift + Space**
 - **Alt + Space**
 
-Press **Esc** to close Spotlight. If no shortcut registers, use the **Spotlight** button inside Hunch.
+Press **Esc** to close Spotlight. If no shortcut registers, choose **Search** in the tray menu.
 
 ---
 
