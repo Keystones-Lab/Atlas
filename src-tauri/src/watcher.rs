@@ -3,7 +3,9 @@
 
 use crate::indexer::{self, SyncResult};
 use crate::settings::{self, Filter, Settings};
-use notify_debouncer_full::notify::{event::ModifyKind, EventKind, RecommendedWatcher, RecursiveMode};
+use notify_debouncer_full::notify::{
+    event::ModifyKind, EventKind, RecommendedWatcher, RecursiveMode,
+};
 use notify_debouncer_full::{new_debouncer_opt, Config, DebounceEventResult, Debouncer, NoCache};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -43,12 +45,19 @@ fn apply_changes(database: PathBuf, receive: Receiver<Batch>, on_update: OnUpdat
     while let Ok(first) = receive.recv() {
         // Gather everything queued meanwhile, so a big copy is one batch.
         let mut paths: BTreeMap<PathBuf, bool> = BTreeMap::new();
-        for (path, new_folder) in first.into_iter().chain(std::iter::from_fn(|| receive.try_recv().ok()).flatten()) {
+        for (path, new_folder) in first
+            .into_iter()
+            .chain(std::iter::from_fn(|| receive.try_recv().ok()).flatten())
+        {
             *paths.entry(path).or_default() |= new_folder;
         }
         // Wait for a full index to finish; it may already cover these files.
-        let Ok(_running) = indexer::RUN_LOCK.lock() else { continue };
-        let Ok(conn) = crate::database::open_connection(&database) else { continue };
+        let Ok(_running) = indexer::RUN_LOCK.lock() else {
+            continue;
+        };
+        let Ok(conn) = crate::database::open_connection(&database) else {
+            continue;
+        };
         let settings = settings::load(&conn);
         let filter = Filter::new(&settings);
         let mut total = SyncResult::default();
@@ -87,8 +96,15 @@ pub fn restart(database: &Path, settings: &Settings, on_update: OnUpdate) -> Res
             .flat_map(|event| {
                 // A folder's own "modified" event only means something inside it
                 // changed, which has its own event. New or renamed folders are read.
-                let new_folder = matches!(event.kind, EventKind::Create(_) | EventKind::Modify(ModifyKind::Name(_)));
-                event.event.paths.into_iter().map(move |path| (path, new_folder))
+                let new_folder = matches!(
+                    event.kind,
+                    EventKind::Create(_) | EventKind::Modify(ModifyKind::Name(_))
+                );
+                event
+                    .event
+                    .paths
+                    .into_iter()
+                    .map(move |path| (path, new_folder))
             })
             .filter(|(path, _)| !filter.skips_path(path))
             .collect();
@@ -97,7 +113,8 @@ pub fn restart(database: &Path, settings: &Settings, on_update: OnUpdate) -> Res
         }
     };
     let config = Config::default().with_timeout(Duration::from_secs(2));
-    let mut watcher: Watcher = new_debouncer_opt(config, handler, NoCache).map_err(|e| e.to_string())?;
+    let mut watcher: Watcher =
+        new_debouncer_opt(config, handler, NoCache).map_err(|e| e.to_string())?;
     let mut watched = 0;
     for root in &settings.roots {
         // A missing folder (an unplugged drive) is skipped, not an error.

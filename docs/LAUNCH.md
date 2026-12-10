@@ -17,7 +17,7 @@ The goal is GitHub stars, downloads and contributors. The plan follows three rul
 - [ ] Repo settings: description, website URL, topics (`semantic-search`, `embeddinggemma`, `gemma`, `tauri`, `rust`, `windows`, `desktop-search`, `local-first`, `privacy`)
 - [ ] Open 5–10 issues labelled `good first issue`
 - [ ] Turn on GitHub Discussions
-- [ ] Biggest adoption blocker: meaning search needs a manual Python setup. Bundling it, or adding an in-app "Download model" button, is the highest-impact feature before a big launch.
+- [x] AI search no longer needs Python: the model runs in the app and downloads with one click.
 
 ## The video
 

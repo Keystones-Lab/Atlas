@@ -67,7 +67,11 @@ pub fn image_patches(image: &RgbImage, soft_tokens: usize) -> Result<Patches, St
             positions[patch * 2 + 1] = py as i64;
         }
     }
-    Ok(Patches { values, positions, max_patches })
+    Ok(Patches {
+        values,
+        positions,
+        max_patches,
+    })
 }
 
 pub const SAMPLE_RATE: u32 = 16_000;
@@ -146,7 +150,8 @@ pub fn audio_features(samples: &[f32]) -> Result<AudioFeatures, String> {
         for i in 0..FRAME {
             input[i] = (wave[start + i] * window[i]) as f64;
         }
-        fft.process(&mut input, &mut spectrum).map_err(|e| e.to_string())?;
+        fft.process(&mut input, &mut spectrum)
+            .map_err(|e| e.to_string())?;
         for (m, c) in magnitude.iter_mut().zip(&spectrum) {
             *m = c.norm();
         }
@@ -165,7 +170,11 @@ pub fn audio_features(samples: &[f32]) -> Result<AudioFeatures, String> {
             *out = (energy + 0.001).ln() as f32;
         }
     }
-    Ok(AudioFeatures { values, mask, frames })
+    Ok(AudioFeatures {
+        values,
+        mask,
+        frames,
+    })
 }
 
 /// Resample to 16 kHz with a windowed-sinc low-pass filter.
@@ -186,7 +195,11 @@ pub fn resample(samples: &[f32], rate: u32) -> Vec<f32> {
         for (k, sample) in samples.iter().enumerate().take(last + 1).skip(first) {
             let t = k as f64 - center;
             let x = t * cutoff;
-            let sinc = if x.abs() < 1e-9 { 1.0 } else { (std::f64::consts::PI * x).sin() / (std::f64::consts::PI * x) };
+            let sinc = if x.abs() < 1e-9 {
+                1.0
+            } else {
+                (std::f64::consts::PI * x).sin() / (std::f64::consts::PI * x)
+            };
             // Blackman window over the filter's width.
             let phase = (t / half_width + 1.0) * 0.5;
             let window = 0.42 - 0.5 * (2.0 * std::f64::consts::PI * phase).cos()
@@ -201,8 +214,8 @@ pub fn resample(samples: &[f32], rate: u32) -> Vec<f32> {
 /// Decode an audio file to mono samples at 16 kHz, reading at most 30 seconds.
 pub fn load_audio(path: &std::path::Path) -> Result<Vec<f32>, String> {
     use symphonia::core::{
-        audio::SampleBuffer, codecs::DecoderOptions, errors::Error, formats::FormatOptions, io::MediaSourceStream,
-        meta::MetadataOptions, probe::Hint,
+        audio::SampleBuffer, codecs::DecoderOptions, errors::Error, formats::FormatOptions,
+        io::MediaSourceStream, meta::MetadataOptions, probe::Hint,
     };
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let stream = MediaSourceStream::new(Box::new(file), Default::default());
@@ -211,14 +224,22 @@ pub fn load_audio(path: &std::path::Path) -> Result<Vec<f32>, String> {
         hint.with_extension(ext);
     }
     let probed = symphonia::default::get_probe()
-        .format(&hint, stream, &FormatOptions::default(), &MetadataOptions::default())
+        .format(
+            &hint,
+            stream,
+            &FormatOptions::default(),
+            &MetadataOptions::default(),
+        )
         .map_err(|e| format!("Unsupported audio: {e}"))?;
     let mut format = probed.format;
     let track = format
         .default_track()
         .ok_or("The file has no audio track")?
         .clone();
-    let rate = track.codec_params.sample_rate.ok_or("Unknown sample rate")?;
+    let rate = track
+        .codec_params
+        .sample_rate
+        .ok_or("Unknown sample rate")?;
     let mut decoder = symphonia::default::get_codecs()
         .make(&track.codec_params, &DecoderOptions::default())
         .map_err(|e| format!("Unsupported audio codec: {e}"))?;
@@ -266,11 +287,17 @@ mod tests {
     }
 
     fn read_f32(path: std::path::PathBuf) -> Vec<f32> {
-        std::fs::read(path).unwrap().chunks(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect()
+        std::fs::read(path)
+            .unwrap()
+            .chunks(4)
+            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            .collect()
     }
 
     fn reference_dir() -> std::path::PathBuf {
-        std::env::var("HUNCH_REFERENCE").expect("HUNCH_REFERENCE").into()
+        std::env::var("HUNCH_REFERENCE")
+            .expect("HUNCH_REFERENCE")
+            .into()
     }
 
     #[test]
@@ -286,7 +313,13 @@ mod tests {
             .map(|b| i64::from_le_bytes(b.try_into().unwrap()))
             .collect();
         assert_eq!(patches.positions, positions);
-        let mean = patches.values.iter().zip(&expected).map(|(a, b)| (a - b).abs()).sum::<f32>() / expected.len() as f32;
+        let mean = patches
+            .values
+            .iter()
+            .zip(&expected)
+            .map(|(a, b)| (a - b).abs())
+            .sum::<f32>()
+            / expected.len() as f32;
         eprintln!("mean pixel difference {mean}");
         assert!(mean < 0.01);
     }
@@ -297,9 +330,18 @@ mod tests {
         let wave = read_f32(reference_dir().join("audio_wave.f32"));
         let features = audio_features(&wave).unwrap();
         let expected = read_f32(reference_dir().join("audio.features.f32"));
-        let mask: Vec<bool> = std::fs::read(reference_dir().join("audio.mask.u8")).unwrap().iter().map(|b| *b != 0).collect();
+        let mask: Vec<bool> = std::fs::read(reference_dir().join("audio.mask.u8"))
+            .unwrap()
+            .iter()
+            .map(|b| *b != 0)
+            .collect();
         assert_eq!(features.mask, mask);
-        let worst = features.values.iter().zip(&expected).map(|(a, b)| (a - b).abs()).fold(0f32, f32::max);
+        let worst = features
+            .values
+            .iter()
+            .zip(&expected)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0f32, f32::max);
         eprintln!("largest feature difference {worst}");
         assert!(worst < 1e-3);
 
@@ -307,7 +349,12 @@ mod tests {
         let media = std::path::PathBuf::from(std::env::var("HUNCH_MEDIA").unwrap());
         let ours = load_audio(&media.join("audio.wav")).unwrap();
         assert!((ours.len() as i64 - wave.len() as i64).abs() <= 2);
-        let error = ours.iter().zip(&wave).map(|(a, b)| (a - b).powi(2)).sum::<f32>() / wave.iter().map(|b| b * b).sum::<f32>();
+        let error = ours
+            .iter()
+            .zip(&wave)
+            .map(|(a, b)| (a - b).powi(2))
+            .sum::<f32>()
+            / wave.iter().map(|b| b * b).sum::<f32>();
         eprintln!("resampling error {error}");
         assert!(error < 1e-3);
     }

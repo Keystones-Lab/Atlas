@@ -15,9 +15,17 @@ jobs:
           node-version: 22
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
       - run: npm ci
-      - run: npx tsc --noEmit
-      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Type-check and build the UI
+        run: |
+          npx tsc --noEmit
+          npm run build
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
+      - name: Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml

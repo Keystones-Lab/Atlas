@@ -85,7 +85,9 @@ pub fn total_size() -> u64 {
 
 /// Where the files of this revision live under the app's data folder.
 pub fn dir_in(app_data: &Path) -> PathBuf {
-    app_data.join("models").join(format!("embeddinggemma-2-onnx-{}", &REVISION[..7]))
+    app_data
+        .join("models")
+        .join(format!("embeddinggemma-2-onnx-{}", &REVISION[..7]))
 }
 
 fn complete(dir: &Path, file: &ModelFile) -> bool {
@@ -95,7 +97,10 @@ fn complete(dir: &Path, file: &ModelFile) -> bool {
 /// Whether every file of `part` is on disk. Files are only moved into place after
 /// their hash matched, so a matching size is enough here.
 pub fn installed(dir: &Path, part: Part) -> bool {
-    FILES.iter().filter(|f| f.part == part).all(|f| complete(dir, f))
+    FILES
+        .iter()
+        .filter(|f| f.part == part)
+        .all(|f| complete(dir, f))
 }
 
 /// Bytes already on disk, counting partial downloads.
@@ -106,7 +111,9 @@ fn present(dir: &Path) -> u64 {
             if complete(dir, f) {
                 f.size
             } else {
-                fs::metadata(partial(dir, f)).map(|m| m.len().min(f.size)).unwrap_or(0)
+                fs::metadata(partial(dir, f))
+                    .map(|m| m.len().min(f.size))
+                    .unwrap_or(0)
             }
         })
         .sum()
@@ -119,7 +126,11 @@ fn partial(dir: &Path, file: &ModelFile) -> PathBuf {
 fn agent() -> ureq::Agent {
     use ureq::tls::{TlsConfig, TlsProvider};
     ureq::Agent::config_builder()
-        .tls_config(TlsConfig::builder().provider(TlsProvider::NativeTls).build())
+        .tls_config(
+            TlsConfig::builder()
+                .provider(TlsProvider::NativeTls)
+                .build(),
+        )
         .timeout_connect(Some(Duration::from_secs(30)))
         .timeout_recv_body(Some(Duration::from_secs(60)))
         .user_agent(concat!("Hunch/", env!("CARGO_PKG_VERSION")))
@@ -152,10 +163,16 @@ pub fn download(
         let mut attempt = 0;
         loop {
             let before = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
-            let result = fetch(&agent, file, &part, &mut |bytes| {
-                done = done.saturating_add_signed(bytes);
-                progress(done, total);
-            }, cancelled);
+            let result = fetch(
+                &agent,
+                file,
+                &part,
+                &mut |bytes| {
+                    done = done.saturating_add_signed(bytes);
+                    progress(done, total);
+                },
+                cancelled,
+            );
             match result {
                 Ok(()) => break,
                 Err(error) if cancelled() => return Err(error),
@@ -192,14 +209,20 @@ fn fetch(
     if have == file.size {
         return Ok(());
     }
-    let url = format!("https://huggingface.co/{REPO}/resolve/{REVISION}/{}", file.path);
+    let url = format!(
+        "https://huggingface.co/{REPO}/resolve/{REVISION}/{}",
+        file.path
+    );
     let mut request = agent.get(&url);
     if have > 0 {
         request = request.header("Range", format!("bytes={have}-"));
     }
     let response = request.call().map_err(|e| e.to_string())?;
     let mut out = if have > 0 && response.status() == 206 {
-        OpenOptions::new().append(true).open(part).map_err(|e| e.to_string())?
+        OpenOptions::new()
+            .append(true)
+            .open(part)
+            .map_err(|e| e.to_string())?
     } else {
         // The server sent the whole file: start over.
         on_bytes(-(have as i64));
@@ -221,7 +244,10 @@ fn fetch(
     out.flush().map_err(|e| e.to_string())?;
     let size = fs::metadata(part).map(|m| m.len()).unwrap_or(0);
     if size != file.size {
-        return Err(format!("{} stopped at {size} of {} bytes", file.path, file.size));
+        return Err(format!(
+            "{} stopped at {size} of {} bytes",
+            file.path, file.size
+        ));
     }
     Ok(())
 }
@@ -237,7 +263,11 @@ fn verify(part: &Path, file: &ModelFile) -> Result<(), String> {
         }
         hasher.update(&buffer[..read]);
     }
-    let digest: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    let digest: String = hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     if digest != file.sha256 {
         let _ = fs::remove_file(part);
         return Err(format!("{} was damaged in transit. Try again.", file.path));

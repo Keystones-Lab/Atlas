@@ -71,15 +71,29 @@ pub struct Status {
 }
 
 /// Point the engine at the app's data folder. `HUNCH_MODEL_DIR` overrides it.
-pub fn set_data_dir(app_data: &Path) {
+/// If the text model is not there but is in one of `earlier` data folders (from
+/// before the app's folder was renamed), that copy is used instead of
+/// downloading it again.
+pub fn set_data_dir(app_data: &Path, earlier: &[PathBuf]) {
     let dir = std::env::var_os("HUNCH_MODEL_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|| models::dir_in(app_data));
+        .unwrap_or_else(|| {
+            let current = models::dir_in(app_data);
+            if models::installed(&current, Part::Text) {
+                return current;
+            }
+            earlier
+                .iter()
+                .map(|d| models::dir_in(d))
+                .find(|d| models::installed(d, Part::Text))
+                .unwrap_or(current)
+        });
     let _ = DIR.set(dir);
 }
 
 fn dir() -> Result<&'static PathBuf, String> {
-    DIR.get().ok_or_else(|| "The AI model folder is not set".to_string())
+    DIR.get()
+        .ok_or_else(|| "The AI model folder is not set".to_string())
 }
 
 /// Whether search can use AI: the text model is on disk.
@@ -111,13 +125,25 @@ pub fn status() -> Status {
         };
     }
     if READY.load(Ordering::SeqCst) {
-        return Status { state: "ready", ..base };
+        return Status {
+            state: "ready",
+            ..base
+        };
     }
     if LOADING.load(Ordering::SeqCst) {
-        return Status { state: "loading", stage: Some("Loading the AI model".into()), ..base };
+        return Status {
+            state: "loading",
+            stage: Some("Loading the AI model".into()),
+            ..base
+        };
     }
     if let Some((message, code)) = error {
-        return Status { state: "unavailable", message: Some(message), code: Some(code), ..base };
+        return Status {
+            state: "unavailable",
+            message: Some(message),
+            code: Some(code),
+            ..base
+        };
     }
     if !installed() {
         return Status {
@@ -156,10 +182,15 @@ fn environment() -> Result<&'static ort::environment::Environment, String> {
 fn load_session(file: &str) -> Result<Session, String> {
     let path = dir()?.join(file);
     // Leave half the cores to the rest of the PC while indexing runs.
-    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+    let threads = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4);
     let threads = (threads / 2).clamp(2, 8);
     Session::builder(environment()?)
-        .and_then(|b| b.with_optimization_level(GraphOptimizationLevel::Level3).map_err(Into::into))
+        .and_then(|b| {
+            b.with_optimization_level(GraphOptimizationLevel::Level3)
+                .map_err(Into::into)
+        })
         .and_then(|b| b.with_intra_threads(threads).map_err(Into::into))
         .and_then(|mut b| b.commit_from_file(&path))
         .map_err(|e| format!("Could not load {file}: {e}"))
@@ -184,7 +215,12 @@ pub fn ensure_ready() -> Result<(), String> {
         let session = load_session(models::TEXT_MODEL)?;
         let mut model = TextModel { session, tokenizer };
         // The first run sets up kernels; do it now rather than on the first search.
-        run_text(&mut model, "task: search result | query: warm up", &[], None)?;
+        run_text(
+            &mut model,
+            "task: search result | query: warm up",
+            &[],
+            None,
+        )?;
         Ok(model)
     })();
     LOADING.store(false, Ordering::SeqCst);
@@ -248,7 +284,10 @@ pub fn cancel_install() {
 }
 
 fn tokens(model: &TextModel, text: &str) -> Result<Vec<i64>, String> {
-    let encoding = model.tokenizer.encode(text, true).map_err(|e| e.to_string())?;
+    let encoding = model
+        .tokenizer
+        .encode(text, true)
+        .map_err(|e| e.to_string())?;
     let mut ids: Vec<i64> = encoding.get_ids().iter().map(|&id| id as i64).collect();
     if ids.len() > MAX_TOKENS {
         ids.truncate(MAX_TOKENS - 1);
@@ -264,8 +303,17 @@ enum Media {
     Audio(Vec<f32>),
 }
 
-fn run_text(model: &mut TextModel, text: &str, ids: &[i64], media: Option<Media>) -> Result<Vec<f32>, String> {
-    let ids = if ids.is_empty() { tokens(model, text)? } else { ids.to_vec() };
+fn run_text(
+    model: &mut TextModel,
+    text: &str,
+    ids: &[i64],
+    media: Option<Media>,
+) -> Result<Vec<f32>, String> {
+    let ids = if ids.is_empty() {
+        tokens(model, text)?
+    } else {
+        ids.to_vec()
+    };
     let length = ids.len();
     let empty = || Tensor::from_array(([0usize, 512], Vec::<f32>::new()));
     let features = |values: Vec<f32>| Tensor::from_array(([values.len() / 512, 512], values));
@@ -305,7 +353,11 @@ fn truncate(values: &[f32]) -> Result<Vec<f32>, String> {
 }
 
 /// Load an encoder for pictures or sound, downloading it first if needed.
-fn media_session(slot: &'static Mutex<Option<Session>>, part: Part, file: &str) -> Result<std::sync::MutexGuard<'static, Option<Session>>, String> {
+fn media_session(
+    slot: &'static Mutex<Option<Session>>,
+    part: Part,
+    file: &str,
+) -> Result<std::sync::MutexGuard<'static, Option<Session>>, String> {
     let mut guard = slot.lock().map_err(|e| e.to_string())?;
     if guard.is_none() {
         let dir = dir()?;
@@ -329,7 +381,9 @@ fn image_features(image: &image::RgbImage) -> Result<Vec<f32>, String> {
             "pixel_position_ids" => Tensor::from_array(([1usize, n, 2], patches.positions)).map_err(|e| e.to_string())?,
         ])
         .map_err(|e| format!("The image model failed: {e}"))?;
-    let (_, values) = outputs["image_features"].try_extract_tensor::<f32>().map_err(|e| e.to_string())?;
+    let (_, values) = outputs["image_features"]
+        .try_extract_tensor::<f32>()
+        .map_err(|e| e.to_string())?;
     Ok(values.to_vec())
 }
 
@@ -344,7 +398,9 @@ fn audio_features(samples: &[f32]) -> Result<Vec<f32>, String> {
             "input_features_mask" => Tensor::from_array(([1usize, frames], features.mask)).map_err(|e| e.to_string())?,
         ])
         .map_err(|e| format!("The audio model failed: {e}"))?;
-    let (_, values) = outputs["audio_features"].try_extract_tensor::<f32>().map_err(|e| e.to_string())?;
+    let (_, values) = outputs["audio_features"]
+        .try_extract_tensor::<f32>()
+        .map_err(|e| e.to_string())?;
     Ok(values.to_vec())
 }
 
@@ -371,7 +427,10 @@ pub fn decode_image(path: &Path) -> Result<image::RgbImage, String> {
         .map_err(|e| e.to_string())?;
     let mut reader = reader;
     reader.no_limits();
-    Ok(reader.decode().map_err(|e| format!("Unreadable image: {e}"))?.to_rgb8())
+    Ok(reader
+        .decode()
+        .map_err(|e| format!("Unreadable image: {e}"))?
+        .to_rgb8())
 }
 
 pub fn encode_image(image: &image::RgbImage) -> Result<Vec<f32>, String> {
@@ -411,12 +470,23 @@ pub fn video_frame_count(seconds: f64) -> usize {
 
 /// A search query, with the prompt the model was trained with.
 pub fn encode_query(query: &str) -> Result<Vec<f32>, String> {
-    with_text(|model| run_text(model, &format!("task: search result | query: {query}"), &[], None))
+    with_text(|model| {
+        run_text(
+            model,
+            &format!("task: search result | query: {query}"),
+            &[],
+            None,
+        )
+    })
 }
 
 /// A passage of a document, with its file name as the title.
 pub fn encode_document(title: &str, text: &str) -> Result<Vec<f32>, String> {
-    let title = if title.trim().is_empty() { "none" } else { title };
+    let title = if title.trim().is_empty() {
+        "none"
+    } else {
+        title
+    };
     with_text(|model| run_text(model, &format!("title: {title} | text: {text}"), &[], None))
 }
 
@@ -428,8 +498,12 @@ mod tests {
 
     fn reference(name: &str) -> Vec<f32> {
         let dir = std::env::var("HUNCH_REFERENCE").expect("HUNCH_REFERENCE");
-        let bytes = std::fs::read(Path::new(&dir).join(format!("{name}.f32"))).expect("reference vector");
-        bytes.chunks(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect()
+        let bytes =
+            std::fs::read(Path::new(&dir).join(format!("{name}.f32"))).expect("reference vector");
+        bytes
+            .chunks(4)
+            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            .collect()
     }
 
     fn cosine(a: &[f32], b: &[f32]) -> f32 {
@@ -438,7 +512,9 @@ mod tests {
     }
 
     fn setup() {
-        let _ = DIR.set(PathBuf::from(std::env::var("HUNCH_MODEL_DIR").expect("HUNCH_MODEL_DIR")));
+        let _ = DIR.set(PathBuf::from(
+            std::env::var("HUNCH_MODEL_DIR").expect("HUNCH_MODEL_DIR"),
+        ));
     }
 
     #[test]
@@ -449,7 +525,11 @@ mod tests {
         ensure_ready().unwrap();
         eprintln!("load {:?}", started.elapsed());
         let query = encode_query("how do I fix a leaking sink").unwrap();
-        let doc = encode_document("Home repairs.docx", "Kitchen tap drips when closed. Replace the worn washer.").unwrap();
+        let doc = encode_document(
+            "Home repairs.docx",
+            "Kitchen tap drips when closed. Replace the worn washer.",
+        )
+        .unwrap();
         eprintln!("query {}", cosine(&query, &reference("query")));
         eprintln!("doc {}", cosine(&doc, &reference("doc")));
         assert!(cosine(&query, &reference("query")) > 0.999);
@@ -460,13 +540,21 @@ mod tests {
         let image = encode_image(&decode_image(&media.join("image.jpg")).unwrap()).unwrap();
         // The reference read the picture at 280 tokens; 140 tokens with the 4-bit
         // encoder lands within 2-3% of it.
-        eprintln!("image {} in {:?}", cosine(&image, &reference("image")), started.elapsed());
+        eprintln!(
+            "image {} in {:?}",
+            cosine(&image, &reference("image")),
+            started.elapsed()
+        );
         assert!(cosine(&image, &reference("image")) > 0.97);
 
         let started = std::time::Instant::now();
         let samples = preprocess::load_audio(&media.join("audio.wav")).unwrap();
         let audio = encode_audio(&samples).unwrap();
-        eprintln!("audio {} in {:?}", cosine(&audio, &reference("audio")), started.elapsed());
+        eprintln!(
+            "audio {} in {:?}",
+            cosine(&audio, &reference("audio")),
+            started.elapsed()
+        );
         assert!(cosine(&audio, &reference("audio")) > 0.99);
     }
 }

@@ -95,7 +95,11 @@ pub fn migrate(conn: &Connection) -> Result<()> {
     )?;
     // Scanned PDFs indexed before Hunch could OCR them: read them again once.
     let rescanned: Option<String> = conn
-        .query_row("SELECT value FROM schema_meta WHERE key = 'scanned_pdfs'", [], |r| r.get(0))
+        .query_row(
+            "SELECT value FROM schema_meta WHERE key = 'scanned_pdfs'",
+            [],
+            |r| r.get(0),
+        )
         .optional()?;
     if rescanned.is_none() {
         conn.execute_batch(

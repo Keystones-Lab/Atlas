@@ -23,3 +23,14 @@ dist-ssr
 *.sln
 *.sw?
 /.venv/
+
+# Local data: indexes, AI models, secrets. Hunch keeps its own data in
+# %LOCALAPPDATA%, never in the repository.
+*.db
+*.db-shm
+*.db-wal
+*.onnx
+*.onnx_data
+/models/
+.env
+.env.*

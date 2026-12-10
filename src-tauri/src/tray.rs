@@ -25,7 +25,18 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Hunch", true, None::<&str>)?;
     let separator = || PredefinedMenuItem::separator(app);
-    let menu = Menu::with_items(app, &[&search, &open, &separator()?, &pause, &settings, &separator()?, &quit])?;
+    let menu = Menu::with_items(
+        app,
+        &[
+            &search,
+            &open,
+            &separator()?,
+            &pause,
+            &settings,
+            &separator()?,
+            &quit,
+        ],
+    )?;
     app.manage(PauseItem(Mutex::new(Some(pause))));
 
     let mut tray = TrayIconBuilder::with_id("hunch")
@@ -48,7 +59,12 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
                 show_main(tray.app_handle());
             }
         });
@@ -62,10 +78,18 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 pub fn set_paused(app: &AppHandle, paused: bool) {
     if let Some(item) = app.try_state::<PauseItem>() {
         if let Some(item) = item.0.lock().ok().and_then(|i| i.clone()) {
-            let _ = item.set_text(if paused { "Resume indexing" } else { "Pause indexing" });
+            let _ = item.set_text(if paused {
+                "Resume indexing"
+            } else {
+                "Pause indexing"
+            });
         }
     }
     if let Some(tray) = app.tray_by_id("hunch") {
-        let _ = tray.set_tooltip(Some(if paused { "Hunch: indexing paused" } else { "Hunch" }));
+        let _ = tray.set_tooltip(Some(if paused {
+            "Hunch: indexing paused"
+        } else {
+            "Hunch"
+        }));
     }
 }

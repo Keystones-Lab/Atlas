@@ -1,8 +1,8 @@
 # Hunch
 
-Find the file you half remember. Hunch searches inside the documents, PDFs, slides, photos and recordings on your Windows PC, by what they mean and by the exact words in them. It runs entirely on your computer, using Google's EmbeddingGemma.
+Find the file you half remember. Hunch searches inside the documents, PDFs, slides, photos and recordings on your Windows PC, by what they mean and by the exact words in them. It runs entirely on your computer, using Google's EmbeddingGemma 2. Free and open source (Apache 2.0).
 
-**Website:** [hunch.ayushhh.me](https://hunch.ayushhh.me) · [Guides](https://hunch.ayushhh.me/#guides) · [Changelog](https://hunch.ayushhh.me/changelog)
+**[Download for Windows](https://github.com/Keystones-Lab/hunch/releases/latest)** · **Website:** [hunch.ayushhh.me](https://hunch.ayushhh.me) · [Guides](https://hunch.ayushhh.me/#guides) · [Changelog](https://hunch.ayushhh.me/changelog)
 
 Hunch used to be called Atlas. Existing indexes are imported automatically on first launch.
 
@@ -114,3 +114,13 @@ You don’t need to be technical to use it. If you can search Google, you can us
 ## In short
 
 Hunch is your personal map of what’s on your computer and what you’ve been doing with it — so finding things again feels natural, not like a scavenger hunt.
+
+---
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build Hunch, how the code is organised and what CI checks. A development build keeps its own empty index, so cloning and running the project never touches your own files' index or anyone else's data.
+
+## License
+
+[Apache 2.0](LICENSE)

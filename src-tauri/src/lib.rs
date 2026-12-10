@@ -32,7 +32,10 @@ struct IndexState {
 
 fn index_state_of(app: &tauri::AppHandle) -> IndexState {
     IndexState {
-        running: app.state::<Arc<IndexingFlag>>().running.load(Ordering::SeqCst),
+        running: app
+            .state::<Arc<IndexingFlag>>()
+            .running
+            .load(Ordering::SeqCst),
         paused: indexer::PAUSED.load(Ordering::SeqCst),
         watching: watcher::is_watching(),
     }
@@ -68,6 +71,30 @@ fn restart_watcher(app: &tauri::AppHandle, settings: &settings::Settings) {
 struct SpotlightShortcut(Mutex<Option<String>>);
 
 const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+/// The Run key entry. Development builds use their own, so trying start at
+/// sign-in in a dev build never replaces the installed app's entry.
+const RUN_VALUE: &str = if cfg!(debug_assertions) {
+    "Hunch Dev"
+} else {
+    "Hunch"
+};
+
+/// Where this copy keeps its index, settings and focus history.
+///
+/// `HUNCH_DATA_DIR` overrides it. Development builds use a `dev` folder of their
+/// own, so `npm run tauri dev` starts with an empty index and never reads or
+/// changes the data of an installed Hunch.
+fn data_dir(app: &tauri::App) -> Result<PathBuf, tauri::Error> {
+    if let Some(dir) = std::env::var_os("HUNCH_DATA_DIR") {
+        return Ok(PathBuf::from(dir));
+    }
+    let dir = app.path().app_local_data_dir()?;
+    Ok(if cfg!(debug_assertions) {
+        dir.join("dev")
+    } else {
+        dir
+    })
+}
 
 /// Whether Windows starts Hunch at sign-in, through the per-user Run key.
 fn autostart_enabled() -> bool {
@@ -75,7 +102,7 @@ fn autostart_enabled() -> bool {
     {
         use std::os::windows::process::CommandExt;
         return std::process::Command::new("reg")
-            .args(["query", RUN_KEY, "/v", "Hunch"])
+            .args(["query", RUN_KEY, "/v", RUN_VALUE])
             .creation_flags(0x08000000)
             .output()
             .map(|o| o.status.success())
@@ -413,7 +440,7 @@ fn semantic_status() -> embeddings::Status {
     embeddings::status()
 }
 
-/// Start loading the AI model again, for example after the user installed Python.
+/// Start loading the AI model again, for example after it failed to load.
 #[tauri::command]
 fn start_semantic() {
     embeddings::start_in_background();
@@ -444,16 +471,26 @@ fn get_settings(db: State<'_, Arc<Mutex<Connection>>>) -> Result<settings::Setti
 /// Save indexing settings and act on them: forget removed folders, rewatch, and
 /// read what became searchable.
 #[tauri::command]
-async fn save_settings(app: tauri::AppHandle, settings: settings::Settings) -> Result<settings::Settings, String> {
+async fn save_settings(
+    app: tauri::AppHandle,
+    settings: settings::Settings,
+) -> Result<settings::Settings, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let conn = database::open_connection(&database_path(&app)).map_err(|e| e.to_string())?;
         let old = settings::load(&conn);
         let new = settings::save(&conn, settings)?;
         let same = |a: &str, b: &str| a.eq_ignore_ascii_case(b);
-        for root in old.roots.iter().filter(|r| !new.roots.iter().any(|n| same(n, r))) {
+        for root in old
+            .roots
+            .iter()
+            .filter(|r| !new.roots.iter().any(|n| same(n, r)))
+        {
             let _ = indexer::remove_under(&conn, root);
         }
-        let added_root = new.roots.iter().any(|r| !old.roots.iter().any(|o| same(o, r)));
+        let added_root = new
+            .roots
+            .iter()
+            .any(|r| !old.roots.iter().any(|o| same(o, r)));
         let excludes_changed = old.excludes != new.excludes;
         if excludes_changed {
             let _ = indexer::forget_skipped(&conn, &new);
@@ -485,7 +522,11 @@ async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
         .file()
         .set_title("Choose a folder for Hunch to read")
         .pick_folder(move |folder| {
-            let _ = send.send(folder.and_then(|f| f.into_path().ok()).map(|p| p.to_string_lossy().into_owned()));
+            let _ = send.send(
+                folder
+                    .and_then(|f| f.into_path().ok())
+                    .map(|p| p.to_string_lossy().into_owned()),
+            );
         });
     tauri::async_runtime::spawn_blocking(move || receive.recv().ok().flatten())
         .await
@@ -546,12 +587,16 @@ fn set_autostart(enabled: bool) -> Result<bool, String> {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let mut command = std::process::Command::new("reg");
         if enabled {
-            command.args(["add", RUN_KEY, "/v", "Hunch", "/t", "REG_SZ", "/f", "/d"])
+            command
+                .args(["add", RUN_KEY, "/v", RUN_VALUE, "/t", "REG_SZ", "/f", "/d"])
                 .arg(format!("\"{}\" --minimized", exe.display()));
         } else {
-            command.args(["delete", RUN_KEY, "/v", "Hunch", "/f"]);
+            command.args(["delete", RUN_KEY, "/v", RUN_VALUE, "/f"]);
         }
-        let output = command.creation_flags(0x08000000).output().map_err(|e| e.to_string())?;
+        let output = command
+            .creation_flags(0x08000000)
+            .output()
+            .map_err(|e| e.to_string())?;
         if !output.status.success() && enabled {
             return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
         }
@@ -569,28 +614,33 @@ pub use winmedia::run_pdf_helper;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        // Starting Hunch again shows the running one instead of a second copy.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| tray::show_main(app)))
+    let builder = tauri::Builder::default();
+    // Starting Hunch again shows the running one instead of a second copy.
+    // Development builds skip this, so they run next to an installed Hunch.
+    #[cfg(not(debug_assertions))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        tray::show_main(app)
+    }));
+    builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(Arc::new(IndexingFlag { running: AtomicBool::new(false), again: AtomicBool::new(false) }))
         .manage(SpotlightShortcut(Mutex::new(None)))
         .setup(|app| {
-            let path = app.path().app_local_data_dir()?.join("hunch.db");
-            // Earlier builds were called Atlas: on first launch, import the first of their databases found.
-            let data = app.path().local_data_dir()?;
-            let mut legacy = vec![
-                app.path().app_local_data_dir()?.join("atlas.db"),
-                data.join("com.hp.files").join("atlas.db"),
-                PathBuf::from("database/atlas.db"),
-                PathBuf::from("src-tauri/database/atlas.db"),
-            ];
-            #[cfg(debug_assertions)]
-            legacy.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("database/atlas.db"));
-            if let Some(dir) = std::env::current_exe()?.parent() {
-                legacy.push(dir.join("database/atlas.db"));
-            }
+            let path = data_dir(app)?.join("hunch.db");
+            // On first launch, import the index of an earlier install: before
+            // 0.1.4 the app's folder was com.hp.files, and before that it was Atlas.
+            // Development builds always start empty.
+            let local = app.path().local_data_dir()?;
+            let legacy: Vec<PathBuf> = if cfg!(debug_assertions) || std::env::var_os("HUNCH_DATA_DIR").is_some() {
+                Vec::new()
+            } else {
+                vec![
+                    local.join("com.hp.files").join("hunch.db"),
+                    app.path().app_local_data_dir()?.join("atlas.db"),
+                    local.join("com.hp.files").join("atlas.db"),
+                ]
+            };
             let conn = database::init(&path, &legacy)?;
             let settings = settings::load(&conn);
             let documents: i64 = conn.query_row("SELECT COUNT(*) FROM documents", [], |r| r.get(0)).unwrap_or(0);
@@ -598,7 +648,12 @@ pub fn run() {
 
             // Load EmbeddingGemma as soon as Hunch starts, so it is ready by the
             // first search. Until then, search answers from the keyword index.
-            embeddings::set_data_dir(&app.path().app_local_data_dir()?);
+            // The model is shared by installed and development builds; it holds no
+            // personal data. A model downloaded under the old folder is reused.
+            embeddings::set_data_dir(
+                &app.path().app_local_data_dir()?,
+                &[app.path().local_data_dir()?.join("com.hp.files")],
+            );
             embeddings::start_in_background();
 
             // Started by Windows at sign-in: wait in the tray until needed.

@@ -9,9 +9,31 @@ use std::sync::RwLock;
 /// Folders that are not user documents: build caches, app data and code trees.
 /// Skipping them is why documents get reached instead of drowning in node_modules.
 pub const DEFAULT_EXCLUDES: &[&str] = &[
-    "node_modules", ".git", "target", "__pycache__", ".venv", "venv", "AppData", ".cargo", ".rustup",
-    ".npm", ".cache", "dist", "build", ".next", "coverage", "Programs", "Projects", "big_projects",
-    ".windsurf", ".vscode", ".idea", "site-packages", "vendor", "migrations", "$RECYCLE.BIN",
+    "node_modules",
+    ".git",
+    "target",
+    "__pycache__",
+    ".venv",
+    "venv",
+    "AppData",
+    ".cargo",
+    ".rustup",
+    ".npm",
+    ".cache",
+    "dist",
+    "build",
+    ".next",
+    "coverage",
+    "Programs",
+    "Projects",
+    "big_projects",
+    ".windsurf",
+    ".vscode",
+    ".idea",
+    "site-packages",
+    "vendor",
+    "migrations",
+    "$RECYCLE.BIN",
     "System Volume Information",
 ];
 
@@ -43,7 +65,9 @@ impl Default for Settings {
 static CURRENT: RwLock<Option<Settings>> = RwLock::new(None);
 
 fn ensure_table(conn: &Connection) -> rusqlite::Result<()> {
-    conn.execute_batch("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    )
 }
 
 /// The saved settings, or the defaults on first run. Cached after the first read.
@@ -53,8 +77,12 @@ pub fn load(conn: &Connection) -> Settings {
     }
     let stored = ensure_table(conn)
         .and_then(|_| {
-            conn.query_row("SELECT value FROM settings WHERE key = 'indexing'", [], |r| r.get::<_, String>(0))
-                .optional()
+            conn.query_row(
+                "SELECT value FROM settings WHERE key = 'indexing'",
+                [],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()
         })
         .ok()
         .flatten()
@@ -149,7 +177,11 @@ impl Filter {
     /// the folder watcher, where the walk that applies `skips_dir` did not run.
     pub fn skips_path(&self, path: &Path) -> bool {
         let text = lower(path);
-        if self.paths.iter().any(|p| text == *p || text.starts_with(&format!("{p}\\"))) {
+        if self
+            .paths
+            .iter()
+            .any(|p| text == *p || text.starts_with(&format!("{p}\\")))
+        {
             return true;
         }
         let mut parts = path.components().filter_map(|c| match c {
@@ -157,7 +189,10 @@ impl Filter {
             _ => None,
         });
         // Every folder on the way, not the file's own name.
-        let count = path.components().filter(|c| matches!(c, Component::Normal(_))).count();
+        let count = path
+            .components()
+            .filter(|c| matches!(c, Component::Normal(_)))
+            .count();
         (0..count.saturating_sub(1)).any(|_| parts.next().is_some_and(|n| self.names.contains(&n)))
     }
 }
@@ -193,7 +228,9 @@ mod tests {
     #[test]
     fn skips_names_anywhere_and_paths_below() {
         let filter = Filter::new(&settings());
-        assert!(filter.skips_path(Path::new(r"C:\Users\me\Documents\app\node_modules\x\readme.md")));
+        assert!(filter.skips_path(Path::new(
+            r"C:\Users\me\Documents\app\node_modules\x\readme.md"
+        )));
         assert!(filter.skips_path(Path::new(r"d:\games\save\notes.txt")));
         assert!(!filter.skips_path(Path::new(r"D:\Gamesroom\notes.txt")));
         assert!(!filter.skips_path(Path::new(r"C:\Users\me\Documents\node_modules.txt")));
@@ -204,9 +241,15 @@ mod tests {
     #[test]
     fn finds_the_root_of_a_path() {
         let s = settings();
-        assert_eq!(root_of(&s, Path::new(r"c:\users\me\documents\a.txt")), Some(r"C:\Users\me\Documents"));
+        assert_eq!(
+            root_of(&s, Path::new(r"c:\users\me\documents\a.txt")),
+            Some(r"C:\Users\me\Documents")
+        );
         assert_eq!(root_of(&s, Path::new(r"D:\a\b.txt")), Some("D:\\"));
-        assert_eq!(root_of(&s, Path::new(r"C:\Users\me\Documents2\a.txt")), None);
+        assert_eq!(
+            root_of(&s, Path::new(r"C:\Users\me\Documents2\a.txt")),
+            None
+        );
     }
 
     #[test]
