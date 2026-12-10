@@ -7,15 +7,25 @@ To release, run `node scripts/release.mjs <version>`. It turns **Unreleased** in
 ## [Unreleased]
 
 ### Added
-- **Turn on AI search with one click.** Hunch sets up its own private Python environment and downloads the model, with progress, so there is no terminal and no environment variable to set. If Python is missing, it links to Python 3.12 in the Microsoft Store.
-- **First-run setup** that walks through what Hunch reads, turning on AI search and trying the search shortcut. Open it again from **Getting started**.
-- **Start Hunch when you sign in**, minimized, so search is ready when you need it.
+- **Turn on AI search with one click, with nothing else to install.** The model now runs inside Hunch. It downloads once (about 990 MB, with progress), is checked before use, and picks up where it left off if the download stops.
+- **Hunch keeps itself up to date.** It watches your folders and makes new, changed and renamed files searchable within seconds, forgets deleted ones, and catches up on changes made while it was closed.
+- **Choose what Hunch reads.** In the new **Settings**, add any folder or drive (such as D:), remove folders, and skip folders by name (node_modules) or path (D:\Games).
+- **Search the words in screenshots, photos of documents and scanned PDFs**, read with the OCR built into Windows, on your PC.
+- **Hunch lives in the notification area.** Its menu has Search, Open Hunch, Pause indexing, Settings and Quit. Closing the window keeps the shortcut working.
+- **Pause indexing** from the tray or Settings, and resume when it suits you.
+- **First-run setup** that walks through which folders Hunch reads, turning on AI search and trying the search shortcut. Open it again from **Getting started**.
+- **Start Hunch when you sign in.** It starts quietly in the tray, so search is ready when you need it.
 - A home screen with how many files Hunch remembers, whether AI search is on, and example searches to try.
 
 ### Changed
-- The AI model starts loading as soon as Hunch opens, loads from the local cache without checking the internet, and warms up before its first search. The first search after startup is about five times faster.
-- While the model loads, the status chip shows each step, with a percentage while it downloads.
+- The AI model loads in about 3 seconds instead of about 45, and no longer needs Python. Files indexed by 0.1.4 keep their AI search; nothing is re-indexed.
+- Documents are indexed before photos, recordings and videos, so they are searchable sooner.
+- Reading video frames is about twice as fast.
 - The search shortcut shown in the app is the one Windows actually registered, even when another app took Ctrl + Win + Space.
+- Starting Hunch again brings up the copy that is already running.
+
+### Removed
+- The Python runtime for AI search, and the HUNCH_PYTHON setting.
 
 ## [0.1.4] - 2026-12-08
 
