@@ -8,7 +8,8 @@ import { emit } from "@tauri-apps/api/event";
 const params = new URLSearchParams(location.search);
 const view = params.get("view") ?? "spotlight";
 const query = params.get("q") ?? "";
-// AI search state: ready, setup, loading, download or stopped.
+// AI search state: ready, setup, loading, download, stopped, or animate (downloads
+// over a few seconds after "Turn on AI search" is clicked, then turns on).
 const ai = params.get("ai") ?? "ready";
 // Show first-run setup at this step (0 to 3); leave out for the dashboard.
 const onboard = params.get("onboard");
@@ -50,6 +51,18 @@ const results: Record<string, ReturnType<typeof hit>[]> = {
     hit("IMG_4471.jpg", "Pictures/2026/04", "jpg", "Image", "IMG_4471.jpg (image)"),
     hit("call with landlord.mp3", "Music/Voice notes", "mp3", "Audio", "call with landlord.mp3 (audio)"),
   ],
+  "photo of a receipt": [
+    hit("IMG_20261102_1841.jpg", "Pictures/Camera Roll", "jpg", "Text in image", "HALDEN HARDWARE · 2 Nov 2026 · Tap washer set 13 mm £3.49 · Plumber's tape £1.99 · TOTAL £17.82 · Card ending 4417"),
+    hit("Screenshot 2026-12-01 093112.png", "Pictures/Screenshots", "png", "Text in image", "Order confirmed. Thank you for your purchase. Order 40-2291 · Mixer tap cartridge · Total paid £24.00"),
+    hit("scan_0042.pdf", "Documents/Scans", "pdf", "Page 1", "RECEIPT No. 0042 · Received from Sam Patel the sum of £1,400 as tenancy deposit for Flat 3, 18 Marine Road.", { page_number: 1 }),
+    hit("IMG_20261102_1840.jpg", "Pictures/Camera Roll", "jpg", "Image", "IMG_20261102_1840.jpg (image)"),
+  ],
+  "voice note about the deposit": [
+    hit("call with landlord.mp3", "Music/Voice notes", "mp3", "Audio", "call with landlord.mp3 (audio)"),
+    hit("Tenancy agreement.pdf", "Documents/House", "pdf", "Page 4", "The ⟦deposit⟧ of £1,400 is protected by a government-approved scheme and returned within 10 days of the end of the tenancy.", { page_number: 4 }),
+    hit("flat viewing.mp4", "Videos", "mp4", "Video", "flat viewing.mp4 (video)"),
+    hit("scan_0042.pdf", "Documents/Scans", "pdf", "Page 1", "RECEIPT No. 0042 · Received from Sam Patel the sum of £1,400 as tenancy ⟦deposit⟧ for Flat 3, 18 Marine Road.", { page_number: 1 }),
+  ],
   "INV-2291": [
     hit("Invoices 2026 export.txt", "Documents/Freelance", "txt", "Line 41", "⟦INV-2291⟧  2026-03-14  Brightline Studio  Logo refresh, 3 rounds  £1,200.00  unpaid", { line_start: 41, line_end: 41 }),
     hit("Re overdue payment.txt", "Documents/Freelance/mail", "txt", "Lines 1–12", "Hi Dana, just following up on ⟦INV-2291⟧ from March. It was due on the 13th of April.", { line_start: 1, line_end: 12 }),
@@ -59,6 +72,8 @@ const results: Record<string, ReturnType<typeof hit>[]> = {
 
 const previews: Record<string, string> = {
   "Home repairs.docx": "Kitchen\n\nTap drips when closed. Turn off the isolation valve under the counter, take the handle off and replace the worn washer (13 mm, in the drawer by the boiler). If it still drips, the cartridge needs replacing: take a photo of it to the shop.\n\nBathroom\n\nExtractor fan rattles. Clean the grille and check the screws.\n\nHall\n\nRadiator at the far end stays cold at the top. Bleed it with the key on the hook.",
+  "IMG_20261102_1841.jpg": "Text read from this photo with Windows OCR\n\nHALDEN HARDWARE\n14 Quay Street\n2 Nov 2026  18:41\n\nTap washer set 13 mm        £3.49\nPlumber's tape              £1.99\nAdjustable spanner         £12.34\n\nTOTAL                      £17.82\nCard ending 4417   APPROVED\n\nThank you for shopping local",
+  "Tenancy agreement.pdf": "4. Deposit\n\nThe deposit of £1,400 is protected by a government-approved scheme and returned within 10 days of the end of the tenancy, less any agreed deductions.\n\n5. Repairs\n\nThe tenant reports repairs in writing. The landlord fixes leaks within 48 hours.",
   "Invoices 2026 export.txt": "INV-2288  2026-02-02  Northwind Café     Menu design          £480.00    paid\nINV-2289  2026-02-19  Halden & Co        Brochure, 12pp       £1,650.00  paid\nINV-2290  2026-03-03  Brightline Studio  Icon set             £720.00    paid\nINV-2291  2026-03-14  Brightline Studio  Logo refresh, 3 rds  £1,200.00  unpaid\nINV-2292  2026-04-01  Pell Physio        Website copy edit    £300.00    paid",
 };
 
@@ -79,6 +94,7 @@ const activity = ([
   application, window_title, path: "", event_type: "focus", started_at: new Date(now - mins * 60000).toISOString(), ended_at: "",
 }));
 
+let downloadStarted = 0;
 mockWindows(view === "spotlight" ? "spotlight" : "main");
 mockIPC((cmd, args) => {
   const a = (args ?? {}) as Record<string, string>;
@@ -88,7 +104,15 @@ mockIPC((cmd, args) => {
       const h = Object.values(results).flat().find((x) => x.path === a.path)!;
       return { ...h, size: 48211, query: a.query, content: previews[h.name] ?? h.snippet.replace(/⟦|⟧/g, "") };
     }
-    case "semantic_status": return semantic[ai];
+    case "semantic_status": {
+      if (ai !== "animate") return semantic[ai];
+      if (!downloadStarted) return semantic.setup;
+      const done = Math.min(1, (Date.now() - downloadStarted) / 6000);
+      return done < 1
+        ? { ...semantic.download, progress: done, downloaded: done * 991_156_000 }
+        : semantic.ready;
+    }
+    case "setup_ai": downloadStarted = Date.now(); return null;
     case "list_documents": return fresh ? [] : docs;
     case "document_count": return fresh ? 0 : 5812;
     case "app_info": return { version: "0.1.4", shortcut: ["Ctrl", "Win", "Space"], autostart: true, ai_installed: ai !== "setup" };
