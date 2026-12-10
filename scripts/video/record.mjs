@@ -1,6 +1,6 @@
 // Records the demo video: plays video.html in headless Microsoft Edge, captures
-// every frame through the DevTools screencast, and encodes an MP4, a WebM and a
-// poster image with ffmpeg.
+// every frame through the DevTools screencast, and encodes an MP4 and a poster
+// image with ffmpeg.
 //
 //   npx vite --port 1420          (in another terminal)
 //   node scripts/video/record.mjs [out-folder]
@@ -46,8 +46,10 @@ const seconds = captured.at(-1).time - captured[0].time;
 console.log(`${captured.length} frames over ${seconds.toFixed(1)} s`);
 
 const ffmpeg = (...args) => execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...args], { stdio: "inherit" });
-const input = ["-f", "concat", "-safe", "0", "-i", list, "-vf", "fps=30,format=yuv420p"];
-ffmpeg(...input, "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-movflags", "+faststart", join(out, "hunch-demo.mp4"));
-ffmpeg(...input, "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "36", "-row-mt", "1", join(out, "hunch-demo.webm"));
+// One H.264 MP4 that every browser plays: TV-range BT.709 colour (the JPEG
+// frames are full range), High profile, and a keyframe every 2 s for seeking.
+const input = ["-f", "concat", "-safe", "0", "-i", list, "-vf", "fps=30,scale=out_range=tv:out_color_matrix=bt709,format=yuv420p"];
+const color = ["-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"];
+ffmpeg(...input, ...color, "-c:v", "libx264", "-profile:v", "high", "-level", "4.1", "-preset", "slow", "-crf", "23", "-g", "60", "-movflags", "+faststart", join(out, "hunch-demo.mp4"));
 ffmpeg("-ss", "29", "-i", join(out, "hunch-demo.mp4"), "-frames:v", "1", "-vf", "scale=1280:-2", "-q:v", "4", join(out, "hunch-demo-poster.jpg"));
 console.log(`Wrote ${out}`);

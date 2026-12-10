@@ -80,7 +80,7 @@ npx vite --port 1420     # in one terminal
 node scripts/video/record.mjs out
 ```
 
-It writes `hunch-demo.mp4`, `hunch-demo.webm` and a poster to `out/`. Copy them to `website/src/assets/video/`.
+It writes `hunch-demo.mp4` and a poster to `out/`. Copy them to `website/src/assets/video/`.
 
 ## Before you open a pull request
 

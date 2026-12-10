@@ -53,7 +53,7 @@
       "name": "Can Everything search inside files?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Everything can search file contents with the content: function, but it reads the files at search time, so it is slow across many files. Its strength is instant file-name search."
+        "text": "Yes, with the content: function. Everything 1.4 reads the files at search time, which is slow across many files; Everything 1.5 adds optional content indexing for common document types. Its strength is still instant file-name search."
       }
     },
     {
@@ -101,10 +101,10 @@
           <thead><tr><th></th><th>Everything</th><th>Windows Search</th><th>Hunch</th></tr></thead>
           <tbody>
             <tr><td>Find by file name</td><td><strong>Instant, whole drive</strong></td><td>Yes, indexed folders</td><td>Yes, including part of a name</td></tr>
-            <tr><td>Search inside documents</td><td>Possible with <code>content:</code>, reads files at search time</td><td>Yes, if contents indexing and a filter are set up</td><td><strong>Yes, indexed page by page</strong></td></tr>
+            <tr><td>Search inside documents</td><td>With <code>content:</code>; 1.5 adds content indexing</td><td>Yes, if contents indexing and a filter are set up</td><td><strong>Yes, indexed page by page</strong></td></tr>
             <tr><td>Search by meaning</td><td>No</td><td>Only on Copilot+ PCs</td><td><strong>Yes, any PC</strong></td></tr>
             <tr><td>Find photos and recordings by what is in them</td><td>No</td><td>Photos on Copilot+ PCs</td><td><strong>Yes</strong></td></tr>
-            <tr><td>Exact codes and numbers inside files</td><td>Slow, via <code>content:</code></td><td>Yes, when indexed</td><td><strong>Yes, highlighted</strong></td></tr>
+            <tr><td>Exact codes and numbers inside files</td><td>Via <code>content:</code></td><td>Yes, when indexed</td><td><strong>Yes, highlighted</strong></td></tr>
             <tr><td>Runs offline, no upload</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
             <tr><td>Price</td><td>Free</td><td>Built in</td><td>Free</td></tr>
             <tr><td>Open source</td><td>No</td><td>No</td><td><strong>Yes, Apache 2.0</strong></td></tr>
@@ -119,7 +119,7 @@
       <p>It is already there, it finds apps and settings, and with the right folders and file types indexed it can search inside many documents. Its limits are setup (see <a href="/windows-search-not-finding-files">how to fix Windows Search</a>) and exact matching: it finds the words you type, not the idea behind them, unless you have a Copilot+ PC.</p>
 
       <h2>When to use Hunch</h2>
-      <p>Use Hunch when you remember the content, not the container: "the email draft where I declined the offer", "the slide with the Q3 churn chart", "the voice memo about the kitchen measurements". Hunch reads inside documents, PDFs, slides, photos, audio and video, and runs keyword and <a href="/semantic-vs-keyword-search">semantic search</a> together, so exact codes and loose descriptions both work. It all runs on your own PC.</p>
+      <p>Use Hunch when you remember the content, not the container: "the email draft where I declined the offer", "the slide with the Q3 churn chart", "the voice memo about the kitchen measurements". Hunch reads inside documents, PDFs and slides, reads the text in screenshots and scanned PDFs, finds photos, audio and video by what is in them, and runs keyword and <a href="/semantic-vs-keyword-search">semantic search</a> together, so exact codes and loose descriptions both work. It all runs on your own PC.</p>
 
       <h2>Using them together</h2>
       <p>They don't conflict. Many people keep Everything for instant file-name lookups and use Hunch, on <kbd>Ctrl</kbd> + <kbd>Win</kbd> + <kbd>Space</kbd>, for everything they can only describe.</p>
@@ -128,7 +128,7 @@
       <h3>Is Hunch a replacement for Everything?</h3>
       <p>Not exactly. Everything is the fastest way to find files by name. Hunch searches inside files by meaning and by exact words. They work well side by side.</p>
       <h3>Can Everything search inside files?</h3>
-      <p>Everything can search file contents with the content: function, but it reads the files at search time, so it is slow across many files. Its strength is instant file-name search.</p>
+      <p>Yes, with the content: function. Everything 1.4 reads the files at search time, which is slow across many files; Everything 1.5 adds optional content indexing for common document types. Its strength is still instant file-name search.</p>
       <h3>What is the best free search tool for Windows 11?</h3>
       <p>It depends on what you remember. For file names, Everything. For apps, settings and indexed documents, the built-in Windows Search. For finding files by what is in them or what they are about, Hunch. All three are free.</p>
 

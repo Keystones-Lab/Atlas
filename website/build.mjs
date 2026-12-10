@@ -136,7 +136,8 @@ const tokens = {
   SITE_VERIFICATION: env.GOOGLE_SITE_VERIFICATION
     ? `<meta name="google-site-verification" content="${escape(env.GOOGLE_SITE_VERIFICATION)}">`
     : "",
-  DOWNLOAD_URL: installer?.browser_download_url ?? `${GITHUB}/releases`,
+  // Before the first release, send people to the project page rather than an empty releases list.
+  DOWNLOAD_URL: installer?.browser_download_url ?? (releases.length ? `${GITHUB}/releases/latest` : GITHUB),
   DOWNLOAD_TEXT: installer ? "Download for Windows" : "Get it on GitHub",
   VERSION_NOTE: latest
     ? `Version ${escape(version)} · Windows 10 and 11 · Free and open source`
@@ -190,7 +191,7 @@ const VIDEO = `
       <video:title>Hunch in 80 seconds: AI file search for Windows</video:title>
       <video:description>Searching by meaning and by keyword, reading text in photos and scans, finding recordings, and turning on AI search with one click.</video:description>
       <video:content_loc>${SITE_URL}/assets/video/hunch-demo.mp4</video:content_loc>
-      <video:duration>79</video:duration>
+      <video:duration>82</video:duration>
       <video:publication_date>2026-12-10</video:publication_date>
       <video:family_friendly>yes</video:family_friendly>
     </video:video>`;

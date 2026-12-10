@@ -30,7 +30,7 @@
   <meta name="twitter:image" content="{{SITE_URL}}/assets/og.png">
   <link rel="preload" href="/assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/site.css">
-  <link rel="preload" as="image" href="/assets/screens/spot-meaning.webp" imagesrcset="/assets/screens/spot-meaning-640.webp 640w, /assets/screens/spot-meaning-1080.webp 1080w, /assets/screens/spot-meaning.webp 1944w" imagesizes="(min-width: 1180px) 1000px, 90vw">
+  <link rel="preload" as="image" href="/assets/video/hunch-demo-poster.jpg?v=2" fetchpriority="high">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json">
   {
@@ -89,7 +89,7 @@
         "contentUrl": "{{SITE_URL}}/assets/video/hunch-demo.mp4",
         "embedUrl": "{{SITE_URL}}/#demo",
         "uploadDate": "2026-12-10",
-        "duration": "PT1M19S",
+        "duration": "PT1M22S",
         "publisher": { "@id": "{{SITE_URL}}/#org" }
       },
       {
@@ -141,17 +141,36 @@
             {{DOWNLOAD_TEXT}}
           </a>
           {{STORE_BUTTON}}
-          <a class="button button-secondary" href="#demo" data-track="demo_click">
+          <a class="button button-secondary" href="#demo" data-track="demo_click" data-play>
             <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.4-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5Z"/></svg>
             Watch the demo
           </a>
         </div>
         <p class="meta">{{VERSION_NOTE}}</p>
 
-        <div class="desktop">
-          <img src="/assets/screens/spot-meaning.webp" srcset="/assets/screens/spot-meaning-640.webp 640w, /assets/screens/spot-meaning-1080.webp 1080w, /assets/screens/spot-meaning.webp 1944w" sizes="(min-width: 1180px) 1000px, 90vw" width="1944" height="1184" fetchpriority="high"
-            alt="Hunch searching for 'how do I fix a leaking sink'. The top result is page 2 of Home repairs.docx, which says to replace the worn washer.">
+        <div class="video" id="demo">
+          <video playsinline preload="none" poster="/assets/video/hunch-demo-poster.jpg?v=2" width="1920" height="1080" data-video="demo"
+            aria-label="Demo of Hunch: searching by meaning, by keyword, inside photos and recordings, and turning on AI search.">
+            <source src="/assets/video/hunch-demo.mp4?v=2" type="video/mp4">
+            <a href="/assets/video/hunch-demo.mp4">Download the demo video (MP4)</a>
+          </video>
+          <button class="play" type="button" aria-label="Play the 80-second demo">
+            <span class="play-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg></span>
+            <span class="play-label">Watch the demo <span>1:22</span></span>
+          </button>
         </div>
+          <details class="transcript">
+          <summary>What the video shows</summary>
+          <ol>
+            <li><strong>Search by meaning.</strong> "How do I fix a leaking sink" finds page 2 of Home repairs.docx, which says to replace the worn washer.</li>
+            <li><strong>Search by keyword.</strong> "INV-2291" finds the exact line in an invoice export and the email about it.</li>
+            <li><strong>Text in pictures.</strong> "Photo of a receipt" finds a photographed receipt, a screenshot of an order and a scanned PDF, read with Windows OCR.</li>
+            <li><strong>Recordings and videos.</strong> "Voice note about the deposit" finds a call recording, the tenancy agreement and a video of a flat viewing.</li>
+            <li><strong>One shortcut.</strong> Ctrl + Win + Space opens Hunch from any app.</li>
+            <li><strong>Your folders.</strong> Settings to add a drive, skip folders, keep the index up to date and read text in pictures.</li>
+            <li><strong>AI search in one click.</strong> The model downloads once, about 990 MB, and then runs offline.</li>
+          </ol>
+        </details>
       </div>
     </section>
 
@@ -180,35 +199,6 @@
           <img src="/assets/screens/crop-keyword.webp" srcset="/assets/screens/crop-keyword-520.webp 520w, /assets/screens/crop-keyword.webp 1010w" sizes="(min-width: 900px) 520px, 90vw" width="1010" height="470" loading="lazy"
             alt="Results for INV-2291: line 41 of an invoice export with the number highlighted, and an email about the overdue invoice.">
         </div>
-      </div>
-    </section>
-
-    <section class="section" id="demo">
-      <div class="container">
-        <div class="center-head">
-          <p class="eyebrow">See it in action</p>
-          <h2>Hunch in 80&nbsp;seconds.</h2>
-        </div>
-        <div class="video">
-          <video controls playsinline preload="none" poster="/assets/video/hunch-demo-poster.jpg" width="1920" height="1080" data-video="demo"
-            aria-label="Demo of Hunch: searching by meaning, by keyword, inside photos and recordings, and turning on AI search.">
-            <source src="/assets/video/hunch-demo.webm" type="video/webm">
-            <source src="/assets/video/hunch-demo.mp4" type="video/mp4">
-            <a href="/assets/video/hunch-demo.mp4">Download the demo video (MP4)</a>
-          </video>
-        </div>
-        <details class="transcript">
-          <summary>What the video shows</summary>
-          <ol>
-            <li><strong>Search by meaning.</strong> "How do I fix a leaking sink" finds page 2 of Home repairs.docx, which says to replace the worn washer.</li>
-            <li><strong>Search by keyword.</strong> "INV-2291" finds the exact line in an invoice export and the email about it.</li>
-            <li><strong>Text in pictures.</strong> "Photo of a receipt" finds a photographed receipt, a screenshot of an order and a scanned PDF, read with Windows OCR.</li>
-            <li><strong>Recordings and videos.</strong> "Voice note about the deposit" finds a call recording, the tenancy agreement and a video of a flat viewing.</li>
-            <li><strong>One shortcut.</strong> Ctrl + Win + Space opens Hunch from any app.</li>
-            <li><strong>Your folders.</strong> Settings to add a drive, skip folders, keep the index up to date and read text in pictures.</li>
-            <li><strong>AI search in one click.</strong> The model downloads once, about 990 MB, and then runs offline.</li>
-          </ol>
-        </details>
       </div>
     </section>
 
@@ -341,6 +331,14 @@
             <p>Which search tool to use, and when to use two together.</p>
           </div>
           <div>
+            <h3><a href="/best-file-search-software-windows">The best file search software for Windows</a></h3>
+            <p>Eleven tools compared: names, contents, AI search, OCR and price.</p>
+          </div>
+          <div>
+            <h3><a href="/semantic-search-windows-without-copilot-pc">Semantic search without a Copilot+ PC</a></h3>
+            <p>Search by meaning on any Windows 10 or 11 PC.</p>
+          </div>
+          <div>
             <h3><a href="/semantic-vs-keyword-search">Semantic vs keyword search</a></h3>
             <p>How each kind of search works, and why Hunch runs both.</p>
           </div>
@@ -382,7 +380,12 @@
         <a href="/search-inside-pdf-files-windows">Search inside PDFs</a>
         <a href="/find-file-without-knowing-name">Find a file without its name</a>
         <a href="/find-photos-by-description-windows">Find photos by description</a>
+        <a href="/best-file-search-software-windows">Best file search tools</a>
         <a href="/hunch-vs-everything-vs-windows-search">Hunch vs Everything</a>
+        <a href="/hunch-vs-anytxt-searcher">Hunch vs AnyTXT</a>
+        <a href="/hunch-vs-copernic-desktop-search">Hunch vs Copernic</a>
+        <a href="/hunch-vs-docfetcher-vs-recoll">Hunch vs DocFetcher vs Recoll</a>
+        <a href="/semantic-search-windows-without-copilot-pc">Semantic search without Copilot+</a>
         <a href="/privacy">Privacy</a>
         <a href="{{GITHUB}}">GitHub</a>
         <a href="{{GITHUB}}/blob/main/CONTRIBUTING.md">Contribute</a>
@@ -392,6 +395,17 @@
   </footer>
   <script>
     addEventListener("scroll", () => document.querySelector(".nav").classList.toggle("scrolled", scrollY > 8), { passive: true });
+    // The demo starts on click, with sound and controls; nothing downloads before that.
+    const demo = document.querySelector(".video");
+    const play = () => {
+      const video = demo.querySelector("video");
+      demo.classList.add("playing");
+      video.controls = true;
+      video.play();
+    };
+    demo.querySelector(".play").addEventListener("click", play);
+    document.querySelector("[data-play]").addEventListener("click", play);
+    if (location.hash === "#demo") demo.scrollIntoView();
   </script>
 </body>
 </html>
