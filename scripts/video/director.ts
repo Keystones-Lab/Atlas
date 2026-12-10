@@ -36,10 +36,16 @@ async function showCard(html: string, ms: number) {
   await wait(600);
 }
 
-/** Load a harness page at its window size, scaled into the stage. */
-async function loadApp(params: string, width: number, height: number, scale: number, top = 250) {
+type Caption = [eyebrow: string, title: string, sub: string];
+
+/**
+ * Load a harness page at its window size, scaled into the stage, then bring in
+ * its caption and the window together, so no scene opens on an empty stage.
+ */
+async function loadApp(params: string, width: number, height: number, scale: number, top: number, text: Caption) {
   frameWrap.classList.add("is-hidden");
-  await wait(400);
+  hideCaption();
+  await wait(600);
   frame.width = String(width);
   frame.height = String(height);
   frameWrap.style.width = `${width}px`;
@@ -50,10 +56,19 @@ async function loadApp(params: string, width: number, height: number, scale: num
     frame.onload = () => resolve();
     frame.src = `${SHOTS}?${params}`;
   });
-  await wait(1200);
+  await wait(1000);
+  await setCaption(...text);
   brand.classList.remove("is-hidden");
   frameWrap.classList.remove("is-hidden");
+  await wait(700);
+}
+
+/** Change the caption and start a new search from an empty box. */
+async function nextSearch(text: Caption, query: string, perChar?: number) {
+  await setCaption(...text);
+  await clear();
   await wait(500);
+  await type(query, perChar);
 }
 
 const app = () => frame.contentWindow as Window & typeof globalThis;
@@ -120,15 +135,17 @@ async function play() {
   card.classList.add("is-hidden");
   brand.classList.add("is-hidden");
   hideCaption();
-  await wait(600);
+  await wait(200);
 
   await showCard(`<div><img class="mark" src="/hunch.svg" alt="" /><h2>Hunch</h2><p>Find the file you half remember.</p></div>`, 3200);
   await showCard(`<div><h2>You remember what was in it.</h2><p>Not the file name. Not the folder. Just a hunch.</p></div>`, 3400);
 
   // Meaning search in the Spotlight window.
-  await loadApp("view=spotlight", 1000, 620, 1.3, 235);
-  await setCaption("Search by meaning", "Describe it in your own words", "“leaking sink” finds the note that says “replace the worn washer”");
-  await wait(600);
+  await loadApp("view=spotlight", 1000, 620, 1.3, 235, [
+    "Search by meaning",
+    "Describe it in your own words",
+    "“leaking sink” finds the note that says “replace the worn washer”",
+  ]);
   await type("how do I fix a leaking sink");
   await wait(2400);
   await press("ArrowDown", 2, 1300);
@@ -136,22 +153,26 @@ async function play() {
   await wait(800);
 
   // Exact keywords.
-  await setCaption("Search by keyword", "Exact when it needs to be", "Invoice numbers, error codes and names match character for character.");
-  await clear();
-  await type("INV-2291", 90);
+  await nextSearch(
+    ["Search by keyword", "Exact when it needs to be", "Invoice numbers, error codes and names match character for character."],
+    "INV-2291",
+    90,
+  );
   await wait(3400);
 
   // Words in pictures and scans.
-  await setCaption("Photos, screenshots and scans", "It reads the words in your pictures", "Receipts, screenshots and scanned PDFs are read with the OCR built into Windows.");
-  await clear();
-  await type("photo of a receipt");
+  await nextSearch(
+    ["Photos, screenshots and scans", "It reads the words in your pictures", "Receipts, screenshots and scanned PDFs are read with the OCR built into Windows."],
+    "photo of a receipt",
+  );
   await wait(3600);
   await press("ArrowDown", 1, 1600);
 
   // Recordings and video.
-  await setCaption("Recordings and videos", "Not just documents", "Voice notes, recordings and videos are matched by what is in them, not only their names.");
-  await clear();
-  await type("voice note about the deposit");
+  await nextSearch(
+    ["Recordings and videos", "Not just documents", "Voice notes, recordings and videos are matched by what is in them, not only their names."],
+    "voice note about the deposit",
+  );
   await wait(3800);
 
   frameWrap.classList.add("is-hidden");
@@ -164,16 +185,22 @@ async function play() {
   await wait(600);
 
   // Folders and the watcher.
-  await loadApp("view=dashboard&settings=1&progress=0&ai=ready", 1280, 800, 1.0, 245);
-  await setCaption("Your folders", "Choose what it reads. It keeps up on its own.", "Add a drive, skip folders like node_modules. New and changed files are searchable within seconds.");
+  await loadApp("view=dashboard&settings=1&progress=0&ai=ready", 1100, 700, 1.16, 236, [
+    "Your folders",
+    "Choose what it reads. It keeps up on its own.",
+    "Add a drive, skip folders like node_modules. New and changed files are searchable within seconds.",
+  ]);
   await wait(2600);
-  await scrollIn(".settings-card", 640, 2600);
+  await scrollIn(".settings-card", 700, 2800);
   await wait(3000);
 
   // Turning on AI search.
-  await loadApp("view=dashboard&ai=animate&progress=0", 1280, 800, 1.0, 245);
-  await setCaption("AI search", "One click. Then it runs offline.", "The AI model downloads once, about 1 GB, and runs on your PC. Keyword search works from the start.");
-  await wait(1800);
+  await loadApp("view=dashboard&ai=animate&progress=0", 1100, 700, 1.16, 236, [
+    "AI search",
+    "One click. Then it runs offline.",
+    "The model downloads once, about 1 GB. Keyword search works from the start.",
+  ]);
+  await wait(2000);
   click("Turn on AI search", ".ai-card");
   await wait(8200);
 

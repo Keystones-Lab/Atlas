@@ -24,7 +24,12 @@ export function useFileSearch(query: string, revision = 0) {
   const pending = useRef<(() => Promise<void>) | null>(null);
 
   useEffect(() => {
-    if (!key) return;
+    // An emptied search box starts over: the next query shouldn't show the
+    // previous query's results while it runs.
+    if (!key) {
+      setResult(null);
+      return;
+    }
     let current = true;
     async function search() {
       running.current = true;
