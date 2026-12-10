@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  {{GOOGLE_TAG}}
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How to Search Inside PDF Files on Windows (Many PDFs at Once) | Hunch</title>
+  <meta name="description" content="Search the text inside one PDF or hundreds at once on Windows 10 and 11, with Ctrl+F, Acrobat Reader, Windows Search or Hunch. Plus scanned PDFs.">
+  <link rel="canonical" href="{{SITE_URL}}/search-inside-pdf-files-windows">
+  <meta name="theme-color" content="#ffffff">
+  {{SITE_VERIFICATION}}
+  <link rel="icon" href="/assets/hunch.svg" type="image/svg+xml">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="How to search inside PDF files on Windows">
+  <meta property="og:description" content="Four ways to search the text inside PDFs on Windows, from a single file to every PDF on your PC.">
+  <meta property="og:url" content="{{SITE_URL}}/search-inside-pdf-files-windows">
+  <meta property="og:image" content="{{SITE_URL}}/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "How to search inside PDF files on Windows",
+  "description": "Four ways to search the text inside PDFs on Windows, from a single file to every PDF on your PC.",
+  "datePublished": "2026-12-10",
+  "dateModified": "2026-12-10",
+  "author": {
+    "@type": "Organization",
+    "name": "Hunch contributors"
+  },
+  "image": "{{SITE_URL}}/assets/og.png",
+  "mainEntityOfPage": "{{SITE_URL}}/search-inside-pdf-files-windows"
+}
+  </script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Can Windows search the text inside PDF files?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, if a PDF filter is installed and Index Properties and File Contents is turned on for .pdf in Indexing Options. If the filter shown is File Properties filter, Windows only indexes the PDF's name and properties."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I search multiple PDFs at once?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Use Advanced Search in Adobe Acrobat Reader (Shift+Ctrl+F) and choose All PDF Documents in a folder, use Windows Search with PDF contents indexed, or use a desktop search app such as Hunch."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why can't I search a scanned PDF?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A scanned PDF contains images of pages and no text. Run OCR on it first to add a text layer, then it can be searched."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I search PDFs without uploading them anywhere?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Ctrl+F, Acrobat Reader, Windows Search and Hunch all search PDFs on your own PC without uploading them."
+      }
+    }
+  ]
+}
+  </script>
+</head>
+<body>
+  <header class="nav">
+    <div class="container">
+      <a class="logo" href="/"><img src="/assets/hunch.svg" alt="" width="28" height="28">Hunch</a>
+      <nav class="nav-links" aria-label="Main">
+        <a class="hide-sm" href="/#features">Features</a>
+        <a href="/changelog">Changelog</a>
+        <a class="hide-sm" href="{{GITHUB}}" data-track="github_click">GitHub</a>
+        <a class="button button-primary button-small" href="{{DOWNLOAD_URL}}" data-track="download_click">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <article class="narrow prose">
+      <h1>How to search inside PDF files on Windows</h1>
+      <p class="date">Updated 10 December 2026</p>
+
+      <p>Finding a PDF by its name is easy. Finding the one PDF out of hundreds that mentions a clause, a part number or a topic is harder, because Windows does not always look inside PDFs. Here are four ways to do it, from one file to your whole PC.</p>
+
+      <h2>1. Inside one PDF: <kbd>Ctrl</kbd> + <kbd>F</kbd></h2>
+      <p>Open the PDF in Microsoft Edge, Adobe Acrobat Reader or any other PDF viewer and press <kbd>Ctrl</kbd> + <kbd>F</kbd>. This is the quickest option when you already know which file it is.</p>
+
+      <h2>2. Many PDFs in a folder: Acrobat Reader Advanced Search</h2>
+      <p>The free Adobe Acrobat Reader can search every PDF in a folder at once.</p>
+      <ol>
+        <li>Open Acrobat Reader and press <kbd>Shift</kbd> + <kbd>Ctrl</kbd> + <kbd>F</kbd> to open <strong>Advanced Search</strong>.</li>
+        <li>Under <strong>Where would you like to search?</strong>, choose <strong>All PDF Documents in</strong> and pick the folder.</li>
+        <li>Type your words and choose <strong>Search</strong>.</li>
+      </ol>
+      <p>It reads each file every time you search, so it is slow on large folders, and it only covers PDFs.</p>
+
+      <h2>3. Every PDF on your PC: Windows Search</h2>
+      <p>Windows Search can find words inside PDFs, but only if a <em>PDF filter</em> is installed and contents indexing is turned on for <code>.pdf</code>.</p>
+      <ol>
+        <li>Open the Start menu, type <strong>Indexing Options</strong> and open it.</li>
+        <li>Choose <strong>Advanced</strong>, then the <strong>File Types</strong> tab, and find <code>.pdf</code>.</li>
+        <li>Look at the filter name beside it. If it says <strong>File Properties filter</strong>, Windows cannot read PDF text. Installing Adobe Acrobat Reader usually adds Adobe's PDF filter.</li>
+        <li>Select <strong>Index Properties and File Contents</strong>, choose <strong>OK</strong>, then <strong>Rebuild</strong> on the Index Settings tab.</li>
+      </ol>
+      <p>After indexing, type <code>content:"your words"</code> in the File Explorer search box. Make sure the folders with your PDFs are indexed too. Our guide to <a href="/windows-search-not-finding-files">Windows Search not finding files</a> covers that.</p>
+
+      <h2>4. Search PDFs by meaning: Hunch</h2>
+      <p>All three methods above match exact words. If you remember what a PDF was about but not its wording, they miss it. Hunch, a free and open-source Windows app, indexes the text of every PDF in your folders page by page and searches it two ways at once:</p>
+      <ul>
+        <li><strong>By keyword</strong>, for exact terms like contract numbers, error codes and names.</li>
+        <li><strong>By meaning</strong>, so "cancellation terms" finds the page that says "either party may end this agreement with 30 days' notice".</li>
+      </ul>
+      <p>Results open near the page that matched. The same search also covers Word documents, slides, text files, photos and recordings. It runs entirely on your PC, with no upload.</p>
+
+      <h2>What about scanned PDFs?</h2>
+      <p>A scanned PDF is a picture of a page, with no text inside, so none of these methods can search it. Run it through OCR (optical character recognition) first. Acrobat, many scanner apps and Microsoft OneNote can add a text layer. After that it is searchable like any other PDF.</p>
+
+      <h2>Which method should you use?</h2>
+      <div class="table-scroll">
+        <table class="compare">
+          <thead><tr><th>Method</th><th>Searches</th><th>Matches</th><th>Speed on many files</th></tr></thead>
+          <tbody>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>F</kbd></td><td>One open PDF</td><td>Exact words</td><td>n/a</td></tr>
+            <tr><td>Acrobat Advanced Search</td><td>PDFs in one folder</td><td>Exact words</td><td>Slow, rereads files</td></tr>
+            <tr><td>Windows Search</td><td>Indexed folders</td><td>Exact words</td><td>Fast once indexed</td></tr>
+            <tr><td><strong>Hunch</strong></td><td>PDFs and other files in your folders</td><td><strong>Exact words and meaning</strong></td><td>Fast once indexed</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Questions</h2>
+      <h3>Can Windows search the text inside PDF files?</h3>
+      <p>Yes, if a PDF filter is installed and Index Properties and File Contents is turned on for .pdf in Indexing Options. If the filter shown is File Properties filter, Windows only indexes the PDF's name and properties.</p>
+      <h3>How do I search multiple PDFs at once?</h3>
+      <p>Use Advanced Search in Adobe Acrobat Reader (Shift+Ctrl+F) and choose All PDF Documents in a folder, use Windows Search with PDF contents indexed, or use a desktop search app such as Hunch.</p>
+      <h3>Why can't I search a scanned PDF?</h3>
+      <p>A scanned PDF contains images of pages and no text. Run OCR on it first to add a text layer, then it can be searched.</p>
+      <h3>Can I search PDFs without uploading them anywhere?</h3>
+      <p>Yes. Ctrl+F, Acrobat Reader, Windows Search and Hunch all search PDFs on your own PC without uploading them.</p>
+
+      <h2>Try Hunch</h2>
+      <p>Hunch is free and open source for Windows 10 and 11. Index your folders once, then press <kbd>Ctrl</kbd> + <kbd>Win</kbd> + <kbd>Space</kbd> and type what you remember.</p>
+      <div class="cta-row">
+        <a class="button button-primary" href="{{DOWNLOAD_URL}}" data-track="download_click">{{DOWNLOAD_TEXT}}</a>
+        {{STORE_BUTTON}}
+        <a class="button button-secondary" href="{{GITHUB}}" data-track="star_click">Star on GitHub</a>
+      </div>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <a class="logo" href="/"><img src="/assets/hunch.svg" alt="" width="24" height="24">Hunch</a>
+      <nav aria-label="Footer">
+        <a href="/changelog">Changelog</a>
+        <a href="/semantic-vs-keyword-search">How search works</a>
+        <a href="/windows-search-not-finding-files">Fix Windows Search</a>
+        <a href="/search-inside-pdf-files-windows">Search inside PDFs</a>
+        <a href="/privacy">Privacy</a>
+        <a href="{{GITHUB}}">GitHub</a>
+        <a href="{{GITHUB}}/issues">Report a bug</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

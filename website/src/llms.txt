@@ -17,6 +17,8 @@ Key facts:
 
 - [Home]({{SITE_URL}}/): what Hunch does, features, privacy and FAQ
 - [Semantic search vs keyword search]({{SITE_URL}}/semantic-vs-keyword-search): how each method works, where each wins, and why hybrid search beats both
+- [Windows Search not finding files]({{SITE_URL}}/windows-search-not-finding-files): eight fixes for Windows 10 and 11
+- [How to search inside PDF files on Windows]({{SITE_URL}}/search-inside-pdf-files-windows): one PDF, a folder of PDFs, or every PDF on the PC
 - [Changelog]({{SITE_URL}}/changelog): every release
 - [Privacy]({{SITE_URL}}/privacy): the app collects nothing; what the website measures
 

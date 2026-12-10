@@ -39,7 +39,6 @@ const GA_MEASUREMENT_ID = "{{GA_MEASUREMENT_ID}}";
     loaded = true;
     gtag("consent", "update", { analytics_storage: "granted" });
     if (useGtm) {
-      window.dataLayer.push({ event: "analytics_consent_granted" });
       return;
     }
     const s = document.createElement("script");
@@ -51,13 +50,14 @@ const GA_MEASUREMENT_ID = "{{GA_MEASUREMENT_ID}}";
   }
 
   // Count clicks on anything marked data-track="name": downloads, GitHub, stars.
-  // With GTM the event goes to the dataLayer, and the tags in GTM respect consent.
+  // The container is a Google tag, which reads gtag() events (not plain dataLayer
+  // events) and applies Consent Mode itself. Without GTM, send only after consent.
   document.addEventListener("click", function (event) {
     const el = event.target.closest("[data-track]");
     if (!el) return;
-    const url = el.href || "";
-    if (useGtm) window.dataLayer.push({ event: el.dataset.track, link_url: url });
-    else if (stored() === "granted") gtag("event", el.dataset.track, { link_url: url });
+    if (useGtm || stored() === "granted") {
+      gtag("event", el.dataset.track, { link_url: el.href || "", page_location: location.href });
+    }
   });
 
   const choice = stored();

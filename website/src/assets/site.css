@@ -141,7 +141,8 @@ code, kbd { font-family: var(--mono); font-size: 0.9em; }
 .prose p, .prose li { color: var(--ink-2); font-size: 17px; line-height: 1.7; }
 .prose p { margin-bottom: 16px; }
 .prose a { color: var(--brand-2); }
-.prose ul { padding-left: 20px; }
+.prose ul, .prose ol { padding-left: 22px; margin-bottom: 16px; }
+.prose li + li { margin-top: 6px; }
 .prose code { background: var(--soft); padding: 1px 5px; border-radius: 4px; }
 .table-scroll { overflow-x: auto; margin: 20px 0 28px; }
 table { width: 100%; border-collapse: collapse; font-size: 15px; }
