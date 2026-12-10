@@ -19,6 +19,9 @@ Key facts:
 - [Semantic search vs keyword search]({{SITE_URL}}/semantic-vs-keyword-search): how each method works, where each wins, and why hybrid search beats both
 - [Windows Search not finding files]({{SITE_URL}}/windows-search-not-finding-files): eight fixes for Windows 10 and 11
 - [How to search inside PDF files on Windows]({{SITE_URL}}/search-inside-pdf-files-windows): one PDF, a folder of PDFs, or every PDF on the PC
+- [How to find a file when you don't remember its name]({{SITE_URL}}/find-file-without-knowing-name): recent files, dates, types, contents, or describing it
+- [How to find a photo on your PC by describing it]({{SITE_URL}}/find-photos-by-description-windows): local and cloud options compared
+- [Hunch vs Everything vs Windows Search]({{SITE_URL}}/hunch-vs-everything-vs-windows-search): which Windows search tool to use when
 - [Changelog]({{SITE_URL}}/changelog): every release
 - [Privacy]({{SITE_URL}}/privacy): the app collects nothing; what the website measures
 

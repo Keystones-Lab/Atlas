@@ -1,9 +1,11 @@
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 400 600; font-display: swap; src: url("/assets/fonts/geist-latin.woff2") format("woff2"); }
+@font-face { font-family: "Geist Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("/assets/fonts/geist-mono-latin.woff2") format("woff2"); }
 :root {
   --bg: #ffffff;
   --soft: #f6f7f6;
   --ink: #0b0d0c;
   --ink-2: #4d5553;
-  --ink-3: #7b8481;
+  --ink-3: #67706d;
   --line: #e6e9e8;
   --brand: #0d3a33;
   --brand-2: #14564b;
@@ -101,6 +103,8 @@ code, kbd { font-family: var(--mono); font-size: 0.9em; }
 .faq h3 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .faq p { margin-top: 8px; color: var(--ink-2); font-size: 16px; }
 .faq a { color: var(--brand-2); }
+.faq h3 a { color: var(--ink); text-decoration: none; }
+.faq h3 a:hover { color: var(--brand-2); text-decoration: underline; }
 @media (max-width: 760px) { .faq { grid-template-columns: minmax(0, 1fr); } }
 
 /* What's new */

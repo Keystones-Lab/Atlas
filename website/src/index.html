@@ -20,11 +20,9 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="preload" href="/assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/site.css">
-  <link rel="preload" as="image" href="/assets/screens/spot-meaning.webp">
+  <link rel="preload" as="image" href="/assets/screens/spot-meaning.webp" imagesrcset="/assets/screens/spot-meaning-640.webp 640w, /assets/screens/spot-meaning-1080.webp 1080w, /assets/screens/spot-meaning.webp 1944w" imagesizes="(min-width: 1180px) 1000px, 90vw">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json">
   {
@@ -105,7 +103,7 @@
         <p class="meta">{{VERSION_NOTE}}</p>
 
         <div class="desktop">
-          <img src="/assets/screens/spot-meaning.webp" width="1944" height="1184" fetchpriority="high"
+          <img src="/assets/screens/spot-meaning.webp" srcset="/assets/screens/spot-meaning-640.webp 640w, /assets/screens/spot-meaning-1080.webp 1080w, /assets/screens/spot-meaning.webp 1944w" sizes="(min-width: 1180px) 1000px, 90vw" width="1944" height="1184" fetchpriority="high"
             alt="Hunch searching for 'how do I fix a leaking sink'. The top result is page 2 of Home repairs.docx, which says to replace the worn washer.">
         </div>
       </div>
@@ -119,7 +117,7 @@
           <p class="body">Type what you remember, in your own words. Hunch reads every page, slide and paragraph, so it finds the note about a dripping tap when you search for a leaking sink.</p>
         </div>
         <div class="tile">
-          <img src="/assets/screens/crop-meaning.webp" width="1010" height="560" loading="lazy"
+          <img src="/assets/screens/crop-meaning.webp" srcset="/assets/screens/crop-meaning-520.webp 520w, /assets/screens/crop-meaning.webp 1010w" sizes="(min-width: 900px) 520px, 90vw" width="1010" height="560" loading="lazy"
             alt="Results for 'how do I fix a leaking sink': Home repairs.docx page 2, then a plumber's quote.">
         </div>
       </div>
@@ -133,7 +131,7 @@
           <p class="body">Invoice numbers, error codes and function names are matched character for character and highlighted in the result. Part of a file name works too.</p>
         </div>
         <div class="tile">
-          <img src="/assets/screens/crop-keyword.webp" width="1010" height="470" loading="lazy"
+          <img src="/assets/screens/crop-keyword.webp" srcset="/assets/screens/crop-keyword-520.webp 520w, /assets/screens/crop-keyword.webp 1010w" sizes="(min-width: 900px) 520px, 90vw" width="1010" height="470" loading="lazy"
             alt="Results for INV-2291: line 41 of an invoice export with the number highlighted, and an email about the overdue invoice.">
         </div>
       </div>
@@ -210,6 +208,38 @@
     </section>
 
     <section class="section">
+      <div class="container">
+        <h2>Guides</h2>
+        <div class="faq">
+          <div>
+            <h3><a href="/windows-search-not-finding-files">Windows Search not finding files?</a></h3>
+            <p>Eight fixes for Windows 10 and 11, from indexed folders to rebuilding the index.</p>
+          </div>
+          <div>
+            <h3><a href="/find-file-without-knowing-name">Find a file without its name</a></h3>
+            <p>Track down a lost file by date, type, contents, or by describing it.</p>
+          </div>
+          <div>
+            <h3><a href="/search-inside-pdf-files-windows">Search inside PDF files</a></h3>
+            <p>One PDF, a folder of PDFs, or every PDF on your PC.</p>
+          </div>
+          <div>
+            <h3><a href="/find-photos-by-description-windows">Find photos by describing them</a></h3>
+            <p>Search pictures by what is in them, without uploading them.</p>
+          </div>
+          <div>
+            <h3><a href="/hunch-vs-everything-vs-windows-search">Hunch vs Everything vs Windows Search</a></h3>
+            <p>Which search tool to use, and when to use two together.</p>
+          </div>
+          <div>
+            <h3><a href="/semantic-vs-keyword-search">Semantic vs keyword search</a></h3>
+            <p>How each kind of search works, and why Hunch runs both.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
       <div class="container news">
         <div>
           <h2>What's new</h2>
@@ -239,6 +269,9 @@
         <a href="/semantic-vs-keyword-search">How search works</a>
         <a href="/windows-search-not-finding-files">Fix Windows Search</a>
         <a href="/search-inside-pdf-files-windows">Search inside PDFs</a>
+        <a href="/find-file-without-knowing-name">Find a file without its name</a>
+        <a href="/find-photos-by-description-windows">Find photos by description</a>
+        <a href="/hunch-vs-everything-vs-windows-search">Hunch vs Everything</a>
         <a href="/privacy">Privacy</a>
         <a href="{{GITHUB}}">GitHub</a>
         <a href="{{GITHUB}}/issues">Report a bug</a>

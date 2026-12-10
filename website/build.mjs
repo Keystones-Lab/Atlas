@@ -107,7 +107,7 @@ const tokens = {
   SITE_URL,
   GITHUB,
   // Goes right after <head>. Consent Mode v2 starts "denied" (or "granted" for a
-  // visitor who already accepted), then the GTM container loads.
+  // visitor who already accepted). The GTM container loads after the page.
   GOOGLE_TAG: GTM_ID
     ? `<script>
   window.hunchTagManager = true;
@@ -121,8 +121,16 @@ const tokens = {
     wait_for_update: 500
   });
   dataLayer.push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
-  </script>
-  <script async src="https://www.googletagmanager.com/gtm.js?id=${GTM_ID}"></script>`
+  // Load the container once the page has rendered, so it never delays it.
+  addEventListener("load", function () {
+    setTimeout(function () {
+      var s = document.createElement("script");
+      s.async = true;
+      s.src = "https://www.googletagmanager.com/gtm.js?id=${GTM_ID}";
+      document.head.appendChild(s);
+    }, 1);
+  });
+  </script>`
     : "",
   GA_MEASUREMENT_ID: /^G-[A-Z0-9]+$/.test(env.GA_MEASUREMENT_ID ?? "") ? env.GA_MEASUREMENT_ID : "",
   SITE_VERIFICATION: env.GOOGLE_SITE_VERIFICATION

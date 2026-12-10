@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  {{GOOGLE_TAG}}
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How to Find a File When You Don't Remember Its Name (Windows) | Hunch</title>
+  <meta name="description" content="Forgot what you called a file? Find it on Windows 10 or 11 by date, type, size, words inside it, or by describing what it was about.">
+  <link rel="canonical" href="{{SITE_URL}}/find-file-without-knowing-name">
+  <meta name="theme-color" content="#ffffff">
+  {{SITE_VERIFICATION}}
+  <link rel="icon" href="/assets/hunch.svg" type="image/svg+xml">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="How to find a file when you don't remember its name">
+  <meta property="og:description" content="Six ways to find a lost file on Windows without its name: by date, type, contents, or by describing it.">
+  <meta property="og:url" content="{{SITE_URL}}/find-file-without-knowing-name">
+  <meta property="og:image" content="{{SITE_URL}}/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="/assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "How to find a file when you don't remember its name",
+  "description": "Six ways to find a lost file on Windows without its name: by date, type, contents, or by describing it.",
+  "datePublished": "2026-12-10",
+  "dateModified": "2026-12-10",
+  "author": {
+    "@type": "Organization",
+    "name": "Hunch contributors"
+  },
+  "image": "{{SITE_URL}}/assets/og.png",
+  "mainEntityOfPage": "{{SITE_URL}}/find-file-without-knowing-name"
+}
+  </script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "How do I find a file if I forgot the name?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Check recent files in File Explorer and Office first. Then search File Explorer by date (datemodified:last week), by kind (kind:document) or by a phrase inside it with content:. If you only remember what it was about, a semantic search app such as Hunch can find it from a description."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I find a file I saved recently on Windows 11?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Open File Explorer → Home to see recent files, or search datemodified:today or datemodified:this week and sort by Date modified."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I find a file by describing what is in it?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Not with Windows Search on most PCs, because it matches exact words. Semantic search tools such as Hunch match meaning, so a description like 'notes about the server migration' finds the right file even if it uses different words."
+      }
+    }
+  ]
+}
+  </script>
+</head>
+<body>
+  <header class="nav">
+    <div class="container">
+      <a class="logo" href="/"><img src="/assets/hunch.svg" alt="" width="28" height="28">Hunch</a>
+      <nav class="nav-links" aria-label="Main">
+        <a class="hide-sm" href="/#features">Features</a>
+        <a href="/changelog">Changelog</a>
+        <a class="hide-sm" href="{{GITHUB}}" data-track="github_click">GitHub</a>
+        <a class="button button-primary button-small" href="{{DOWNLOAD_URL}}" data-track="download_click">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <article class="narrow prose">
+      <h1>How to find a file when you don't remember its name</h1>
+      <p class="date">Updated 10 December 2026</p>
+
+      <p>You know the file exists. You might remember roughly when you worked on it, what kind of file it was, or what it said. You just don't remember what you called it or where you saved it. Here is how to track it down on Windows 10 and 11, starting with the quickest checks.</p>
+
+      <h2>1. Check recent files first</h2>
+      <p>If you opened it in the last few weeks, it is probably still in a recent list.</p>
+      <ul>
+        <li><strong>File Explorer → Home</strong> (Windows 11) or <strong>Quick access</strong> (Windows 10) lists recent files.</li>
+        <li>In Word, Excel or PowerPoint, <strong>File → Open → Recent</strong> keeps a longer list.</li>
+        <li>Press <kbd>Win</kbd> + <kbd>R</kbd>, type <code>shell:recent</code> and press Enter to see the Recent Items folder.</li>
+      </ul>
+
+      <h2>2. Search by when you worked on it</h2>
+      <p>Open File Explorer, click in the search box, and type <code>datemodified:last week</code> (or <code>this month</code> or <code>yesterday</code>). Then sort by <strong>Date modified</strong>. You can combine it with a kind: <code>datemodified:this month kind:document</code>.</p>
+
+      <h2>3. Search by kind, type or size</h2>
+      <ul>
+        <li><code>kind:document</code>, <code>kind:picture</code>, <code>kind:music</code> or <code>kind:video</code> narrow the results to one kind of file.</li>
+        <li><code>*.pptx</code> or <code>*.pdf</code> matches one file type.</li>
+        <li><code>size:large</code> or <code>size:&gt;50MB</code> finds big files, such as a lost video.</li>
+      </ul>
+
+      <h2>4. Search for words inside the file</h2>
+      <p>If you remember a phrase from it, type <code>content:"exact phrase"</code> in File Explorer. This only works for folders and file types that Windows indexes with their contents. If it finds nothing, see <a href="/windows-search-not-finding-files">how to fix Windows Search</a>, and for PDFs, <a href="/search-inside-pdf-files-windows">how to search inside PDF files</a>.</p>
+
+      <h2>5. Check the usual hiding places</h2>
+      <ul>
+        <li><strong>Downloads</strong>: email attachments and browser downloads land here.</li>
+        <li><strong>OneDrive</strong>: Windows often saves Documents and Desktop there. Check online-only files on onedrive.com too.</li>
+        <li><strong>The Recycle Bin</strong>: right-click a file there and choose <strong>Restore</strong>.</li>
+        <li><strong>Office AutoRecover</strong>: for an unsaved document, open Word and choose <strong>File → Info → Manage Document → Recover Unsaved Documents</strong>.</li>
+      </ul>
+
+      <h2>6. Describe it instead</h2>
+      <p>Everything above still depends on a detail you remember exactly: a date, a type or a phrase. Often what you remember is the <em>idea</em>: "the spreadsheet with the wedding budget", "notes from the call about the server migration", "that photo of the whiteboard".</p>
+      <p>That is what <a href="/semantic-vs-keyword-search">semantic search</a> is for. Hunch is a free Windows app that reads inside your documents, PDFs, slides, photos and recordings, and matches what you type by meaning as well as by exact words. You type the description and it finds the file, even if the file never uses those words. It runs on your own PC, so nothing is uploaded.</p>
+
+      <h2>Questions</h2>
+      <h3>How do I find a file if I forgot the name?</h3>
+      <p>Check recent files in File Explorer and Office first. Then search File Explorer by date (datemodified:last week), by kind (kind:document) or by a phrase inside it with content:. If you only remember what it was about, a semantic search app such as Hunch can find it from a description.</p>
+      <h3>How do I find a file I saved recently on Windows 11?</h3>
+      <p>Open File Explorer → Home to see recent files, or search datemodified:today or datemodified:this week and sort by Date modified.</p>
+      <h3>Can I find a file by describing what is in it?</h3>
+      <p>Not with Windows Search on most PCs, because it matches exact words. Semantic search tools such as Hunch match meaning, so a description like 'notes about the server migration' finds the right file even if it uses different words.</p>
+
+      <h2>Try Hunch</h2>
+      <p>Hunch is free and open source for Windows 10 and 11. Index your folders once, then press <kbd>Ctrl</kbd> + <kbd>Win</kbd> + <kbd>Space</kbd> and type what you remember.</p>
+      <div class="cta-row">
+        <a class="button button-primary" href="{{DOWNLOAD_URL}}" data-track="download_click">{{DOWNLOAD_TEXT}}</a>
+        {{STORE_BUTTON}}
+        <a class="button button-secondary" href="{{GITHUB}}" data-track="star_click">Star on GitHub</a>
+      </div>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <a class="logo" href="/"><img src="/assets/hunch.svg" alt="" width="24" height="24">Hunch</a>
+      <nav aria-label="Footer">
+        <a href="/changelog">Changelog</a>
+        <a href="/semantic-vs-keyword-search">How search works</a>
+        <a href="/windows-search-not-finding-files">Fix Windows Search</a>
+        <a href="/search-inside-pdf-files-windows">Search inside PDFs</a>
+        <a href="/find-file-without-knowing-name">Find a file without its name</a>
+        <a href="/find-photos-by-description-windows">Find photos by description</a>
+        <a href="/hunch-vs-everything-vs-windows-search">Hunch vs Everything</a>
+        <a href="/privacy">Privacy</a>
+        <a href="{{GITHUB}}">GitHub</a>
+        <a href="{{GITHUB}}/issues">Report a bug</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
